@@ -1,4 +1,4 @@
-/* Manglende kontrakter – logik porteret fra wasmegg-carpet/egg (past-contracts, eicoop), MIT-licens; se README.md og LICENSE-wasmegg. */
+/* Missing Contracts – logic ported from wasmegg-carpet/egg (past-contracts, eicoop), MIT licence; see README.md and LICENSE-wasmegg. */
 'use strict';
 
 const CLIENT_VERSION = 72;
@@ -7,7 +7,7 @@ const APP_BUILD = '111343';
 const PLATFORM_STRING = 'IOS';
 const PLATFORM_IOS = 1;
 const DAY = 86400;
-const ORIGINAL_VALID = 21 * DAY; // fra past-contracts/contracts.ts
+const ORIGINAL_VALID = 21 * DAY; // from past-contracts/contracts.ts
 const LEGGACY_VALID = 7 * DAY;
 
 const RT = { CASH: 1, GOLD: 2, SOUL_EGGS: 3, PE: 4, EPIC: 5, PIGGY_FILL: 6, PIGGY_MULT: 7, PIGGY_LVL: 8, BOOST: 9,
@@ -21,17 +21,17 @@ const EPIC_NAMES = { hold_to_hatch: 'Hold to Hatch', epic_hatchery: 'Epic Hatche
   accounting_tricks: 'Accounting Tricks', soul_eggs: 'Soul Food', prestige_bonus: 'Prestige Bonus', drone_rewards: 'Drone Rewards',
   epic_egg_laying: 'Epic Comfy Nests', transportation_lobbyist: 'Transportation Lobbyists', prophecy_bonus: 'Prophecy Bonus',
   hold_to_research: 'Hold to Research', afx_mission_time: 'FTL Drive Upgrades' };
-const BOOST_NAMES = { jimbos_blue: "Jimbo's excellent (2x 1t)", jimbos_blue_v2: "Jimbo's excellent (3x 20m)", jimbos_blue_big: "Jimbo's excellent (3x 4t)",
-  jimbos_purple: "Jimbo's premium (10x 30m)", jimbos_purple_v2: "Jimbo's premium (10x 15m)", jimbos_purple_big: "Jimbo's premium (10x 3t)",
-  jimbos_orange: "Jimbo's best (50x 10m)", jimbos_orange_big: "Jimbo's best (50x 2t)", subsidy_application: 'Subsidy application',
+const BOOST_NAMES = { jimbos_blue: "Jimbo's excellent (2x 1h)", jimbos_blue_v2: "Jimbo's excellent (3x 20m)", jimbos_blue_big: "Jimbo's excellent (3x 4h)",
+  jimbos_purple: "Jimbo's premium (10x 30m)", jimbos_purple_v2: "Jimbo's premium (10x 15m)", jimbos_purple_big: "Jimbo's premium (10x 3h)",
+  jimbos_orange: "Jimbo's best (50x 10m)", jimbos_orange_big: "Jimbo's best (50x 2h)", subsidy_application: 'Subsidy application',
   blank_check: 'Blank check', money_printer: 'Money printer', tachyon_prism_blue: 'Tachyon prism (10x 30m)',
-  tachyon_prism_blue_v2: 'Tachyon prism (10x 10m)', tachyon_prism_blue_big: 'Large tachyon prism (10x 4t)',
+  tachyon_prism_blue_v2: 'Tachyon prism (10x 10m)', tachyon_prism_blue_big: 'Large tachyon prism (10x 4h)',
   tachyon_prism_purple: 'Powerful tachyon prism (100x 20m)', tachyon_prism_purple_v2: 'Powerful tachyon prism (100x 10m)',
-  tachyon_prism_purple_big: 'Epic tachyon prism (100x 2t)', tachyon_prism_orange: 'Legendary tachyon prism (1000x 10m)',
-  tachyon_prism_orange_big: 'Supreme tachyon prism (1000x 1t)', soul_beacon_blue: 'Soul beacon (5x 1t)', soul_beacon_blue_v2: 'Soul beacon (5x 30m)',
+  tachyon_prism_purple_big: 'Epic tachyon prism (100x 2h)', tachyon_prism_orange: 'Legendary tachyon prism (1000x 10m)',
+  tachyon_prism_orange_big: 'Supreme tachyon prism (1000x 1h)', soul_beacon_blue: 'Soul beacon (5x 1h)', soul_beacon_blue_v2: 'Soul beacon (5x 30m)',
   soul_beacon_purple: 'Epic soul beacon (50x 30m)', soul_beacon_purple_v2: 'Epic soul beacon (50x 20m)', soul_beacon_orange: 'Legendary soul beacon (500x 10m)',
-  boost_beacon_blue: 'Boost beacon (2x 30m)', boost_beacon_purple: 'Epic boost beacon (10x 10m)', boost_beacon_blue_big: 'Large boost beacon (5x 1t)',
-  boost_beacon_orange: 'Legendary boost beacon (50x 10m)', soul_mirror_blue: 'Soul mirror (10m)', soul_mirror_purple: 'Epic soul mirror (1t)',
+  boost_beacon_blue: 'Boost beacon (2x 30m)', boost_beacon_purple: 'Epic boost beacon (10x 10m)', boost_beacon_blue_big: 'Large boost beacon (5x 1h)',
+  boost_beacon_orange: 'Legendary boost beacon (50x 10m)', soul_mirror_blue: 'Soul mirror (10m)', soul_mirror_purple: 'Epic soul mirror (1h)',
   soul_mirror_orange: 'Legendary soul mirror (1d)', quantum_bulb: 'Quantum warming bulb', dilithium_bulb: 'Dilithium warming bulb' };
 
 let ROOT = null;   // protobuf root
@@ -55,7 +55,7 @@ async function decode(typeName, b64, authenticated) {
   let bytes = b64ToBytes(b64);
   if (authenticated) {
     const wrap = toObj(ROOT.lookupType('ei.AuthenticatedMessage'), ROOT.lookupType('ei.AuthenticatedMessage').decode(bytes));
-    if (!wrap.message) throw new Error('Tomt svar fra serveren.');
+    if (!wrap.message) throw new Error('Empty response from the server.');
     bytes = wrap.compressed ? await inflate(wrap.message) : wrap.message;
   }
   const T = ROOT.lookupType(typeName);
@@ -85,7 +85,7 @@ async function fetchBackup(eid) {
     rinfo: basicRequestInfo(''), eiUserId: eid, deviceId: 'missing-contracts', clientVersion: CLIENT_VERSION, platform: PLATFORM_IOS,
   });
   const resp = await decode('ei.EggIncFirstContactResponse', await api('/ei/bot_first_contact', payload), false);
-  if (resp.errorCode || !resp.backup) throw new Error(resp.errorMessage || 'Ingen backup fundet for dette ID.');
+  if (resp.errorCode || !resp.backup) throw new Error(resp.errorMessage || 'No backup found for this ID.');
   return resp.backup;
 }
 
@@ -94,7 +94,7 @@ async function fetchArchive(eid) {
   return decode('ei.ContractsArchive', await api('/ei_ctx/get_contracts_archive', payload), true);
 }
 
-// ---------- igangværende co-ops (som wasmegg-carpet/egg eicoop) ----------
+// ---------- active co-ops (as in wasmegg-carpet/egg eicoop) ----------
 const COOP_TRACKER = 'https://eicoop-carpet.netlify.app';
 
 async function fetchCoopStatus(eid, contractId, coopCode) {
@@ -102,15 +102,15 @@ async function fetchCoopStatus(eid, contractId, coopCode) {
     rinfo: basicRequestInfo(eid), contractIdentifier: contractId, coopIdentifier: coopCode, userId: eid,
     clientVersion: CLIENT_VERSION, clientTimestamp: Date.now() / 1000,
   });
-  // /ei/coop_status_bot kræver et godkendt bot-ID; det almindelige endpoint virker for medlemmer af co-op'en.
+  // /ei/coop_status_bot requires an approved bot ID; the regular endpoint works for members of the co-op.
   const text = await api('/ei/coop_status', payload);
   try { return await decode('ei.ContractCoopStatusResponse', text, true); }
   catch { return decode('ei.ContractCoopStatusResponse', text, false); }
 }
 
-// Forventet færdigtid beregnet som i eicoop (CoopStatus/ContractLeagueStatus):
-// samlet rate = sum af contributionRate; "offline-justeret" lægger hver spillers
-// æg siden sidste synk til (højst 30 t), ligesom trackerens standardvisning.
+// Expected completion time calculated as in eicoop (CoopStatus/ContractLeagueStatus):
+// total rate = sum of contributionRate; "offline adjusted" adds each player's eggs
+// since their last sync (at most 30 h), like the tracker's default view.
 function coopEta(cs, goals) {
   const contributors = cs.contributors || [];
   const eggsPerHour = contributors.reduce((s, c) => s + (c.contributionRate || 0) * 3600, 0);
@@ -146,7 +146,7 @@ async function loadCoops(eid, active, grade) {
   return out;
 }
 
-// ---------- kontraktkatalog (som past-contracts/contracts.ts) ----------
+// ---------- contract catalogue (as in past-contracts/contracts.ts) ----------
 async function loadCatalog() {
   const raw = await (await fetch('/data/contracts.json')).json();
   const T = ROOT.lookupType('ei.Contract');
@@ -174,7 +174,7 @@ function goalsFor(contract, grade) {
   return contract.goals || [];
 }
 
-// ---------- Magma's contract predictor (Google Sheet, fanen "Contracts List") ----------
+// ---------- Magma's contract predictor (Google Sheet, "Contracts List" tab) ----------
 let MAGMA = null; // Map<contractId, { date: sec, ultra: bool }>
 
 function parseCSV(text) {
@@ -198,7 +198,7 @@ async function loadMagma() {
   const [header, ...rows] = parseCSV(await resp.text());
   const col = name => header.findIndex(h => h.trim().toLowerCase() === name);
   const iId = col('contract id'), iDate = col('predicted date'), iUltra = col('predicted ultra');
-  if (iId < 0 || iDate < 0) throw new Error('Uventet format i Magma-arket');
+  if (iId < 0 || iDate < 0) throw new Error('Unexpected format in the Magma sheet');
   const map = new Map();
   for (const r of rows) {
     const id = r[iId]?.trim(), d = r[iDate]?.trim();
@@ -208,35 +208,35 @@ async function loadMagma() {
   return map;
 }
 
-// ---------- forudsigelse ----------
-// Primært Magma's predictor; historikbaseret gæt som reserve for kontrakter
-// der ikke er i arket (eller hvor arket er forældet for netop den kontrakt).
+// ---------- prediction ----------
+// Primarily Magma's predictor; a history-based estimate as fallback for contracts
+// not in the sheet (or where the sheet is outdated for that particular contract).
 function predict(entry, nowSec) {
   const offs = entry.offerings;
   const last = offs[offs.length - 1];
-  if (last.end > nowSec && last.start <= nowSec) return { status: 'now', date: last.end, text: 'Tilgængelig nu – udløber denne dato' };
-  if (last.start > nowSec) return { status: 'soon', date: last.start, text: 'Annonceret' };
+  if (last.end > nowSec && last.start <= nowSec) return { status: 'now', date: last.end, text: 'Available now – expires on this date' };
+  if (last.start > nowSec) return { status: 'soon', date: last.start, text: 'Announced' };
   const m = MAGMA?.get(entry.latest.identifier);
-  // Har kontrakten kørt efter (eller tæt på) Magma's dato, er rækken forældet.
+  // If the contract has run after (or close to) Magma's date, the row is outdated.
   if (m && last.start < m.date - 7 * DAY) {
-    const ultra = m.ultra ? ' · forventes som Ultra' : '';
-    if (m.date + 7 * DAY < nowSec) return { status: 'overdue', date: m.date, text: `Magma – overskredet, kan komme når som helst${ultra}`, ultra: m.ultra };
+    const ultra = m.ultra ? ' · expected as Ultra' : '';
+    if (m.date + 7 * DAY < nowSec) return { status: 'overdue', date: m.date, text: `Magma – overdue, may return any time${ultra}`, ultra: m.ultra };
     return { status: 'predicted', date: m.date, text: `Magma's predictor${ultra}`, ultra: m.ultra };
   }
   return historyPredict(offs, last, nowSec);
 }
 
 function historyPredict(offs, last, nowSec) {
-  if (offs.length < 2) return { status: 'unknown', date: null, text: 'Ikke i Magma-arket, aldrig genudgivet' };
+  if (offs.length < 2) return { status: 'unknown', date: null, text: 'Not in the Magma sheet, never re-released' };
   const gaps = [];
   for (let i = 1; i < offs.length; i++) gaps.push(offs[i].start - offs[i - 1].start);
   const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
   const next = last.start + avg;
-  if (next < nowSec) return { status: 'overdue', date: next, text: 'Eget gæt (historik) – overskredet' };
-  return { status: 'predicted', date: next, text: `Eget gæt: gns. ${Math.round(avg / DAY)} dage mellem udgivelser` };
+  if (next < nowSec) return { status: 'overdue', date: next, text: 'Own estimate (history) – overdue' };
+  return { status: 'predicted', date: next, text: `Own estimate: avg. ${Math.round(avg / DAY)} days between releases` };
 }
 
-// ---------- analyse ----------
+// ---------- analysis ----------
 function analyze(backup, archive) {
   const active = backup.contracts?.contracts || [];
   const past = archive?.archive || backup.contracts?.archive || [];
@@ -272,7 +272,7 @@ function buildRows(state, grade) {
   return rows;
 }
 
-// ---------- formatering ----------
+// ---------- formatting ----------
 const UNITS = ['', 'K', 'M', 'B', 'T', 'q', 'Q', 's', 'S', 'o', 'N', 'd', 'U', 'D', 'Td', 'qd', 'Qd', 'sd', 'Sd', 'Od', 'Nd'];
 function fmt(v) {
   if (!isFinite(v)) return String(v);
@@ -299,11 +299,21 @@ function rewardText(g) {
     case RT.SHELL_SCRIPT: return `${fmt(amt)} Tickets`;
     case RT.VIRTUE_GEM: return `${fmt(amt)} Virtue gem`;
     case RT.CASH: return `${fmt(amt)} Cash`;
-    default: return `${fmt(amt)} ${sub || 'Ukendt'}`;
+    default: return `${fmt(amt)} ${sub || 'Unknown'}`;
   }
 }
+// Egg icons from the asset host used by Wasmegg-Carpet (lib/eggs.ts eggIconPath / lib/utils.ts iconURL).
+const EGG_ICON_HOST = 'https://eggincassets.pages.dev/64/egginc/';
+const EGG_ICON_FALLBACK = EGG_ICON_HOST + 'egg_unknown.png';
+const EGG_ICON_EXCEPTIONS = { MEDICAL: 'medical2', IMMORTALITY: 'crispr', NEBULA: 'vision' };
+function eggIcon(c) {
+  if (c.customEggId) return `${EGG_ICON_HOST}egg_${c.customEggId.replace(/[-_]/g, '')}.png`;
+  const name = ROOT.lookupEnum('ei.Egg').valuesById[c.egg];
+  if (!name) return EGG_ICON_FALLBACK;
+  return `${EGG_ICON_HOST}egg_${EGG_ICON_EXCEPTIONS[name] || name.toLowerCase().replace(/_/g, '')}.png`;
+}
 const eggName = (c) => c.customEggId ? titleCase(c.customEggId) : (ROOT.lookupEnum('ei.Egg').valuesById[c.egg] ? titleCase(ROOT.lookupEnum('ei.Egg').valuesById[c.egg]) : '?');
-const dateFmt = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDate = s => (s ? dateFmt.format(new Date(s * 1000)) : '–');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -323,7 +333,7 @@ function render() {
   rows.sort((a, b) => {
     if (sort === 'pe') return pe(b) - pe(a);
     if (sort === 'name') return a.contract.name.localeCompare(b.contract.name);
-    if (!!a.coop !== !!b.coop) return a.coop ? -1 : 1; // igangværende øverst
+    if (!!a.coop !== !!b.coop) return a.coop ? -1 : 1; // active co-ops first
     const sa = STATUS_ORDER[a.prediction.status], sb = STATUS_ORDER[b.prediction.status];
     return sa - sb || (a.prediction.date ?? Infinity) - (b.prediction.date ?? Infinity);
   });
@@ -331,9 +341,9 @@ function render() {
   const totalPE = rows.reduce((s, r) => s + pe(r), 0);
   const totalGE = rows.reduce((s, r) => s + r.missingGoals.filter(g => g.rewardType === RT.GOLD).reduce((a, g) => a + g.rewardAmount, 0), 0);
   $('#summary').innerHTML = `
-    <div class="stat"><b>${rows.length}</b><span>kontrakter mangler</span></div>
-    <div class="stat"><b>${rows.filter(r => r.kind === 'never').length}</b><span>aldrig spillet</span></div>
-    <div class="stat"><b>${rows.filter(r => r.kind === 'incomplete').length}</b><span>ufuldendte</span></div>
+    <div class="stat"><b>${rows.length}</b><span>contracts missing</span></div>
+    <div class="stat"><b>${rows.filter(r => r.kind === 'never').length}</b><span>never played</span></div>
+    <div class="stat"><b>${rows.filter(r => r.kind === 'incomplete').length}</b><span>incomplete</span></div>
     <div class="stat"><b>${fmt(totalPE)}</b><span>Eggs of Prophecy</span></div>
     <div class="stat"><b>${fmt(totalGE)}</b><span>Golden eggs</span></div>`;
 
@@ -341,68 +351,68 @@ function render() {
     const c = r.contract, p = r.prediction;
     const coop = c.maxCoopSize > 1 ? `Co-op (${c.maxCoopSize})` : 'Solo';
     return `<tr>
-      <td><div class="name">${esc(c.name)}${c.ccOnly ? ' <span class="tag" title="Seneste udgivelse krævede Ultra">Sidst Ultra</span>' : ''}</div>
+      <td><div class="name"><img class="egg" src="${esc(eggIcon(c))}" alt="" title="${esc(eggName(c))}" width="28" height="28" loading="lazy">${esc(c.name)}${c.ccOnly ? ' <span class="tag" title="Latest release required Ultra">Last Ultra</span>' : ''}</div>
           <div class="sub">${esc(r.id)} · ${esc(eggName(c))} · ${coop}</div></td>
-      <td><span class="tag ${r.kind}">${r.kind === 'never' ? 'Aldrig spillet' : `${r.done}/${r.goals.length} mål`}</span>${r.coop ? coopTag(r.coop) : ''}</td>
+      <td><span class="tag ${r.kind}">${r.kind === 'never' ? 'Never played' : `${r.done}/${r.goals.length} goals`}</span>${r.coop ? coopTag(r.coop) : ''}</td>
       <td><ul class="rewards">${r.missingGoals.map(g => `<li class="${g.rewardType === RT.PE ? 'pe' : ''}">${esc(rewardText(g))}</li>`).join('')}</ul></td>
       <td>${r.coop ? coopCell(r.coop) : `<div class="pred ${p.status}">${p.date ? fmtDate(p.date) : '–'}</div>
-          <div class="sub">${esc(p.text)} · ${r.offerings}× udgivet</div>`}</td>
+          <div class="sub">${esc(p.text)} · ${r.offerings}× released</div>`}</td>
     </tr>`;
-  }).join('') || '<tr><td colspan="4" class="empty">Ingen manglende kontrakter med de valgte filtre 🎉</td></tr>';
+  }).join('') || '<tr><td colspan="4" class="empty">No missing contracts with the selected filters 🎉</td></tr>';
   $('#results').hidden = false;
 }
-const dateTimeFmt = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dateTimeFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fmtDur = s => {
   const m = Math.round(s / 60), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
-  return d ? `${d}d ${h}t` : h ? `${h}t ${mm}m` : `${mm}m`;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`;
 };
 function coopTag(coop) {
-  const label = coop.code ? `Igangværende · ${esc(coop.code)}` : 'Igangværende';
+  const label = coop.code ? `Active · ${esc(coop.code)}` : 'Active';
   return coop.url
-    ? `<a class="tag active" href="${esc(coop.url)}" target="_blank" rel="noopener" title="Åbn i Wasmegg-Carpet's coop tracker">${label} ↗</a>`
+    ? `<a class="tag active" href="${esc(coop.url)}" target="_blank" rel="noopener" title="Open in Wasmegg-Carpet's coop tracker">${label} ↗</a>`
     : `<span class="tag active">${label}</span>`;
 }
 function coopCell(coop) {
   const s = coop.status;
   const link = coop.url ? `<a href="${esc(coop.url)}" target="_blank" rel="noopener">Coop tracker ↗</a>` : 'Solo';
-  if (!s) return `<div class="pred now">Igangværende</div><div class="sub">Færdigtid ukendt · ${link}</div>`;
-  if (s.done) return `<div class="pred now">Alle mål nået</div><div class="sub">${link}</div>`;
+  if (!s) return `<div class="pred now">Active</div><div class="sub">Completion time unknown · ${link}</div>`;
+  if (s.done) return `<div class="pred now">All goals reached</div><div class="sub">${link}</div>`;
   const ends = Date.now() + s.remaining * 1000;
-  if (s.expired) return `<div class="pred overdue">Tiden er udløbet</div><div class="sub">${link}</div>`;
-  if (!isFinite(s.eta)) return `<div class="pred overdue">Ingen produktion</div><div class="sub">Udløber ${dateTimeFmt.format(ends)} · ${link}</div>`;
+  if (s.expired) return `<div class="pred overdue">Time has run out</div><div class="sub">${link}</div>`;
+  if (!isFinite(s.eta)) return `<div class="pred overdue">No production</div><div class="sub">Expires ${dateTimeFmt.format(ends)} · ${link}</div>`;
   const cls = s.onTrack ? 'now' : 'overdue';
   return `<div class="pred ${cls}">${dateTimeFmt.format(Date.now() + s.eta * 1000)}</div>
-    <div class="sub">Forventet færdig om ${fmtDur(s.eta)} · ${s.onTrack ? 'i rute' : `når det ikke – udløber ${dateTimeFmt.format(ends)}`} · ${link}</div>`;
+    <div class="sub">Expected to finish in ${fmtDur(s.eta)} · ${s.onTrack ? 'on track' : `won't make it – expires ${dateTimeFmt.format(ends)}`} · ${link}</div>`;
 }
 const pe = r => r.missingGoals.filter(g => g.rewardType === RT.PE).reduce((a, g) => a + g.rewardAmount, 0);
 
 async function run(e) {
   e?.preventDefault();
   const eid = $('#eid').value.trim();
-  if (!/^EI\d{16}$/.test(eid)) return setStatus('Indtast et gyldigt Egg Inc ID (EI efterfulgt af 16 cifre).', true);
+  if (!/^EI\d{16}$/.test(eid)) return setStatus('Enter a valid Egg, Inc. ID (EI followed by 16 digits).', true);
   try { localStorage.setItem('eid', eid); } catch {}
   $('#go').disabled = true;
   try {
-    setStatus('Indlæser kontraktdata…');
+    setStatus('Loading contract data…');
     if (!ROOT) ROOT = await protobuf.load('/ei.proto');
     if (!CATALOG) CATALOG = await loadCatalog();
     let magmaNote = '';
     if (!MAGMA) {
-      try { MAGMA = await loadMagma(); } catch (err) { console.warn(err); magmaNote = ' Magma-arket kunne ikke hentes – bruger historik.'; }
+      try { MAGMA = await loadMagma(); } catch (err) { console.warn(err); magmaNote = ' Could not fetch the Magma sheet – using release history.'; }
     }
-    setStatus('Henter spillerdata…');
+    setStatus('Fetching player data…');
     const [backup, archive] = await Promise.all([fetchBackup(eid), fetchArchive(eid).catch(() => null)]);
     STATE = analyze(backup, archive);
     $('#grade').value = String(STATE.detectedGrade);
     if (STATE.active.length) {
-      setStatus('Henter status for igangværende co-ops…');
+      setStatus('Fetching status for active co-ops…');
       STATE.coops = await loadCoops(eid, STATE.active, STATE.detectedGrade);
     }
-    setStatus(`${STATE.name ? esc(STATE.name) + ' – ' : ''}${STATE.played.size} kontrakter spillet. Grade registreret som ${GRADES[STATE.detectedGrade]}.${archive ? '' : ' (Arkiv kunne ikke hentes – bruger backup.)'}${magmaNote}`);
+    setStatus(`${STATE.name ? esc(STATE.name) + ' – ' : ''}${STATE.played.size} contracts played. Grade detected as ${GRADES[STATE.detectedGrade]}.${archive ? '' : ' (Could not fetch the archive – using backup.)'}${magmaNote}`);
     render();
   } catch (err) {
     console.error(err);
-    setStatus(`Fejl: ${esc(err.message)}`, true);
+    setStatus(`Error: ${esc(err.message)}`, true);
   } finally {
     $('#go').disabled = false;
   }
@@ -412,5 +422,10 @@ function setStatus(html, isError = false) { const s = $('#status'); s.innerHTML 
 document.addEventListener('DOMContentLoaded', () => {
   try { const saved = localStorage.getItem('eid'); if (saved) $('#eid').value = saved; } catch {}
   $('#form').addEventListener('submit', run);
+  // Unknown/missing egg icons fall back to the generic egg.
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement && img.classList.contains('egg') && img.src !== EGG_ICON_FALLBACK) img.src = EGG_ICON_FALLBACK;
+  }, true);
   for (const id of ['#grade', '#sort', '#f-never', '#f-incomplete', '#f-pe']) $(id).addEventListener('change', render);
 });

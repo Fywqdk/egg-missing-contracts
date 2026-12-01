@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Lille server til "Manglende kontrakter".
+"""Small server for "Missing Contracts".
 
-Serverer de statiske filer og videresender to Egg Inc API-kald til
-auxbrain.com (browseren kan ikke kalde dem direkte pga. CORS). Den henter
-også kontraktlisten fra wasmegg-carpet/egg på GitHub og cacher den.
+Serves the static files and forwards three Egg, Inc. API calls to
+auxbrain.com (the browser cannot call them directly because of CORS). It also
+fetches the contract list from wasmegg-carpet/egg on GitHub and Magma's
+contract predictor sheet, and caches both.
 
-Kun standardbiblioteket bruges:  python3 server.py [port]
+Uses only the standard library:  python3 server.py [port]
 """
 import sys
 import time
@@ -21,7 +22,7 @@ ALLOWED_API = {"/ei/bot_first_contact", "/ei_ctx/get_contracts_archive", "/ei/co
 STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ei.proto": "ei.proto"}
 REMOTE_DATA = {
     "/data/contracts.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json",
-    # Magma's contract predictor, fanen "Contracts List" som CSV.
+    # Magma's contract predictor, the "Contracts List" tab as CSV.
     "/data/magma.csv": "https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/export?format=csv&gid=586558902",
 }
 CACHE_TTL = 15 * 60
@@ -60,7 +61,7 @@ class Handler(SimpleHTTPRequestHandler):
                 ctype = "text/csv; charset=utf-8" if path.endswith(".csv") else "application/json"
                 return self._send(200, fetch_cached(REMOTE_DATA[path]), ctype)
             except Exception as e:  # noqa: BLE001
-                return self._send(502, f"Kunne ikke hente data: {e}".encode(), "text/plain; charset=utf-8")
+                return self._send(502, f"Could not fetch data: {e}".encode(), "text/plain; charset=utf-8")
         self._send(404, b"Not found", "text/plain")
 
     def do_POST(self) -> None:
@@ -82,10 +83,10 @@ class Handler(SimpleHTTPRequestHandler):
         except urllib.error.HTTPError as e:
             self._send(e.code, e.read(), "text/plain")
         except Exception as e:  # noqa: BLE001
-            self._send(502, f"Upstream-fejl: {e}".encode(), "text/plain; charset=utf-8")
+            self._send(502, f"Upstream error: {e}".encode(), "text/plain; charset=utf-8")
 
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print(f"Åbn http://localhost:{port}")
+    print(f"Open http://localhost:{port}")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

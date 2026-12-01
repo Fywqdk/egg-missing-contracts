@@ -1,39 +1,43 @@
-# Manglende kontrakter (Egg, Inc.)
+# Missing Contracts (Egg, Inc.)
 
-Viser hvilke Egg, Inc.-kontrakter en spiller mangler, hvilke rewards der mangler,
-og hvornår kontrakterne forventes at komme igen. Igangværende co-ops vises øverst
-med link til coop trackeren og forventet færdigtid.
+Shows which Egg, Inc. contracts a player is missing, which rewards are still
+unclaimed, and when each contract is expected to return. Active co-ops are listed
+first, with a link to the coop tracker and the expected completion time.
 
-## Kør lokalt
+## Run locally
 
 ```bash
-python3 server.py        # åbn http://localhost:8000
+python3 server.py        # then open http://localhost:8000
 ```
 
-Kun Python-standardbiblioteket bruges. Serveren serverer de statiske filer,
-videresender tre Egg, Inc.-API-kald (`/ei/bot_first_contact`,
-`/ei_ctx/get_contracts_archive`, `/ei/coop_status`) og cacher kontraktlisten og
-Magma-arket i 15 minutter.
+Only the Python standard library is used. The server serves the static files,
+forwards three Egg, Inc. API calls (`/ei/bot_first_contact`,
+`/ei_ctx/get_contracts_archive`, `/ei/coop_status`) and caches the contract list
+and Magma's sheet for 15 minutes.
 
-## Tak til
+## Credits
 
-Denne app står på skuldrene af andres arbejde:
+This app stands on the shoulders of other people's work:
 
 - **[Magma & Sudomeapizza's contract predictor](https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview)**
-  – alle forventede genudgivelsesdatoer og Ultra-forudsigelser kommer direkte fra
-  fanen "Contracts List" i deres ark. Appen henter arket live og laver kun sit eget
-  gæt (ud fra tidligere udgivelser) for kontrakter, der ikke står i arket.
-- **[Wasmegg-Carpet](https://wasmegg-carpet.netlify.app/)** af
+  – every expected return date and Ultra prediction comes straight from the
+  "Contracts List" tab of their sheet. The app fetches the sheet live and only
+  makes its own estimate (based on previous releases) for contracts that are not
+  in the sheet.
+- **[Wasmegg-Carpet](https://wasmegg-carpet.netlify.app/)** by
   [CarpetSage](https://github.com/carpetsage) ([wasmegg-carpet/egg](https://github.com/wasmegg-carpet/egg)),
-  der bygger videre på [wasmegg](https://github.com/fanaticscripter/egg) af
+  which builds on [wasmegg](https://github.com/fanaticscripter/egg) by
   [@mk2 (fanaticscripter)](https://github.com/fanaticscripter):
-  - `ei.proto` er kopieret derfra.
-  - Kontraktkataloget (`periodicals/data/contracts.json`) hentes derfra.
-  - API-kaldene, logikken for spillede/manglende kontrakter (*past-contracts*) og
-    beregningen af forventet færdigtid (*eicoop* / coop trackeren) er porteret derfra.
-  - Igangværende co-ops linker til [coop trackeren](https://eicoop-carpet.netlify.app/).
+  - `ei.proto` is copied from there.
+  - The contract catalogue (`periodicals/data/contracts.json`) is fetched from there.
+  - The API calls, the logic for played/missing contracts (*past-contracts*) and
+    the expected completion time calculation (*eicoop* / the coop tracker) are
+    ported from there.
+  - Active co-ops link to the [coop tracker](https://eicoop-carpet.netlify.app/).
+  - The egg icons are loaded from the asset host Wasmegg-Carpet uses
+    (`eggincassets.pages.dev`), with the same file mapping as `lib/eggs.ts`.
 
-  Wasmegg-Carpet er udgivet under MIT-licensen; den originale licenstekst ligger i
-  [`LICENSE-wasmegg`](LICENSE-wasmegg).
+  Wasmegg-Carpet is released under the MIT licence; the original licence text is
+  in [`LICENSE-wasmegg`](LICENSE-wasmegg).
 
-Ikke tilknyttet Auxbrain. Egg, Inc. er et varemærke tilhørende Auxbrain Inc.
+Not affiliated with Auxbrain. Egg, Inc. is a trademark of Auxbrain Inc.

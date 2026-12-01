@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="da">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manglende kontrakter</title>
+<title>Missing Contracts</title>
 <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.6/dist/protobuf.min.js"></script>
 <script src="/app.js"></script>
 <style>
@@ -34,7 +34,8 @@
   th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
   tr:last-child td { border-bottom:0; }
-  .name { font-weight:600; }
+  .name { font-weight:600; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  img.egg { width:28px; height:28px; flex:none; object-fit:contain; }
   .sub { color:var(--muted); font-size:12.5px; }
   .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
   .tag.never { color:var(--accent); border-color:currentColor; }
@@ -55,37 +56,37 @@
 </head>
 <body>
 <main>
-  <h1>Manglende kontrakter</h1>
-  <p class="lead">Se hvilke Egg Inc-kontrakter du mangler, hvad de giver, og hvornår de forventes at komme igen.</p>
+  <h1>Missing Contracts</h1>
+  <p class="lead">See which Egg, Inc. contracts you are missing, what they reward, and when they are expected to return.</p>
   <form id="form">
     <input id="eid" type="text" placeholder="EI1234567890123456" autocomplete="off" spellcheck="false" aria-label="Egg Inc ID">
-    <button id="go" type="submit">Tjek</button>
+    <button id="go" type="submit">Check</button>
   </form>
   <div id="status"></div>
   <section id="results" hidden>
     <div id="summary"></div>
     <div class="controls">
       <label>Grade <select id="grade"><option value="1">C</option><option value="2">B</option><option value="3">A</option><option value="4">AA</option><option value="5">AAA</option></select></label>
-      <label>Sortér <select id="sort"><option value="pred">Forventet dato</option><option value="pe">Flest PE</option><option value="name">Navn</option></select></label>
-      <label><input type="checkbox" id="f-never" checked> Aldrig spillet</label>
-      <label><input type="checkbox" id="f-incomplete" checked> Ufuldendte</label>
-      <label><input type="checkbox" id="f-pe"> Kun med PE</label>
+      <label>Sort <select id="sort"><option value="pred">Expected date</option><option value="pe">Most PE</option><option value="name">Name</option></select></label>
+      <label><input type="checkbox" id="f-never" checked> Never played</label>
+      <label><input type="checkbox" id="f-incomplete" checked> Incomplete</label>
+      <label><input type="checkbox" id="f-pe"> PE only</label>
     </div>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Kontrakt</th><th>Status</th><th>Manglende rewards</th><th>Forventet</th></tr></thead>
+        <thead><tr><th>Contract</th><th>Status</th><th>Missing rewards</th><th>Expected</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
-    <p class="note">Rewards er fra kontraktens seneste udgivelse ved den valgte grade. Forventede datoer kommer fra <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>; kontrakter der ikke er i arket får et gæt ud fra tidligere udgivelser. Igangværende co-ops linker til <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet's coop tracker</a>, og forventet færdigtid beregnes som dér (aktuel rate, justeret for offline-tid). Kontraktdata: wasmegg-carpet/egg.</p>
+    <p class="note">Rewards are from the contract's latest release at the selected grade. Expected dates come from <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>; contracts not in the sheet get an estimate based on previous releases. Active co-ops link to <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet's coop tracker</a>, and the expected completion time is calculated the same way as there (current rate, adjusted for offline time). Contract data: wasmegg-carpet/egg.</p>
   </section>
   <footer class="credits">
-    <h2>Tak til</h2>
+    <h2>Credits</h2>
     <ul>
-      <li><b><a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a></b> – alle forventede genudgivelsesdatoer og Ultra-forudsigelser kommer fra deres ark. Uden det arbejde ville denne side ikke kunne forudsige noget.</li>
-      <li><b><a href="https://wasmegg-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet</a></b> af <a href="https://github.com/carpetsage" target="_blank" rel="noopener">CarpetSage</a>, bygget på <a href="https://github.com/fanaticscripter/egg" target="_blank" rel="noopener">wasmegg</a> af <a href="https://github.com/fanaticscripter" target="_blank" rel="noopener">@mk2 (fanaticscripter)</a> – kontraktkataloget, <code>ei.proto</code>, API-kaldene og logikken fra <i>past-contracts</i> og <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">coop trackeren</a> er hentet eller porteret derfra (<a href="https://github.com/wasmegg-carpet/egg" target="_blank" rel="noopener">wasmegg-carpet/egg</a>, MIT-licens).</li>
+      <li><b><a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a></b> – every expected return date and Ultra prediction comes from their sheet. Without their work this page could not predict anything.</li>
+      <li><b><a href="https://wasmegg-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet</a></b> by <a href="https://github.com/carpetsage" target="_blank" rel="noopener">CarpetSage</a>, built on <a href="https://github.com/fanaticscripter/egg" target="_blank" rel="noopener">wasmegg</a> by <a href="https://github.com/fanaticscripter" target="_blank" rel="noopener">@mk2 (fanaticscripter)</a> – the contract catalogue, <code>ei.proto</code>, the API calls and the logic from <i>past-contracts</i> and the <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">coop tracker</a> are taken or ported from there, and the egg icons are loaded from its asset host (<a href="https://github.com/wasmegg-carpet/egg" target="_blank" rel="noopener">wasmegg-carpet/egg</a>, MIT licence).</li>
     </ul>
-    <p>Ikke tilknyttet Auxbrain. Egg, Inc. er et varemærke tilhørende Auxbrain Inc.</p>
+    <p>Not affiliated with Auxbrain. Egg, Inc. is a trademark of Auxbrain Inc.</p>
   </footer>
 </main>
 </body>
