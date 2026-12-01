@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manglende kontrakter</title>
+<script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.6/dist/protobuf.min.js"></script>
+<script src="/app.js"></script>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1f; --muted:#6b6b70; --line:#e4e4e0; --accent:#c2410c;
+          --pe:#7c3aed; --ok:#15803d; --warn:#b45309; --err:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1d1d20; --fg:#ececee; --muted:#9a9aa2; --line:#2e2e33;
+          --accent:#fb923c; --pe:#c4b5fd; --ok:#4ade80; --warn:#fbbf24; --err:#f87171; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 20px; }
+  form, .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input[type=text] { flex:1 1 260px; padding:10px 12px; font:inherit; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); }
+  button { padding:10px 18px; font:inherit; font-weight:600; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  select { padding:6px 8px; font:inherit; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); }
+  label { color:var(--muted); font-size:14px; display:inline-flex; gap:6px; align-items:center; }
+  #status { margin:12px 0; color:var(--muted); min-height:1.4em; }
+  #status.error { color:var(--err); }
+  .controls { margin:16px 0; gap:16px; }
+  #summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:8px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:13px; }
+  .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; min-width:720px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tr:last-child td { border-bottom:0; }
+  .name { font-weight:600; }
+  .sub { color:var(--muted); font-size:12.5px; }
+  .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
+  .tag.never { color:var(--accent); border-color:currentColor; }
+  .tag.incomplete { color:var(--warn); border-color:currentColor; }
+  ul.rewards { margin:0; padding-left:18px; }
+  ul.rewards li.pe { color:var(--pe); font-weight:600; }
+  .pred { font-weight:600; font-variant-numeric:tabular-nums; }
+  .pred.now { color:var(--ok); } .pred.soon { color:var(--ok); } .pred.overdue { color:var(--warn); } .pred.unknown { color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:32px; }
+  .note { color:var(--muted); font-size:13px; margin-top:16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Manglende kontrakter</h1>
+  <p class="lead">Se hvilke Egg Inc-kontrakter du mangler, hvad de giver, og hvornår de forventes at komme igen.</p>
+  <form id="form">
+    <input id="eid" type="text" placeholder="EI1234567890123456" autocomplete="off" spellcheck="false" aria-label="Egg Inc ID">
+    <button id="go" type="submit">Tjek</button>
+  </form>
+  <div id="status"></div>
+  <section id="results" hidden>
+    <div id="summary"></div>
+    <div class="controls">
+      <label>Grade <select id="grade"><option value="1">C</option><option value="2">B</option><option value="3">A</option><option value="4">AA</option><option value="5">AAA</option></select></label>
+      <label>Sortér <select id="sort"><option value="pred">Forventet dato</option><option value="pe">Flest PE</option><option value="name">Navn</option></select></label>
+      <label><input type="checkbox" id="f-never" checked> Aldrig spillet</label>
+      <label><input type="checkbox" id="f-incomplete" checked> Ufuldendte</label>
+      <label><input type="checkbox" id="f-pe"> Kun med PE</label>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Kontrakt</th><th>Status</th><th>Manglende rewards</th><th>Forventet</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Rewards er fra kontraktens seneste udgivelse ved den valgte grade. Forventede datoer kommer fra <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>; kontrakter der ikke er i arket får et gæt ud fra tidligere udgivelser. Kontraktdata: wasmegg-carpet/egg.</p>
+  </section>
+</main>
+</body>
+</html>
