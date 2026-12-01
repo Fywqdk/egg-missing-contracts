@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 AUXBRAIN = "https://www.auxbrain.com"
-ALLOWED_API = {"/ei/bot_first_contact", "/ei_ctx/get_contracts_archive"}
+ALLOWED_API = {"/ei/bot_first_contact", "/ei_ctx/get_contracts_archive", "/ei/coop_status"}
 STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ei.proto": "ei.proto"}
 REMOTE_DATA = {
     "/data/contracts.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json",

@@ -1,4 +1,4 @@
-/* Manglende kontrakter – logik baseret på wasmegg-carpet/egg (past-contracts). */
+/* Manglende kontrakter – logik porteret fra wasmegg-carpet/egg (past-contracts, eicoop), MIT-licens; se README.md og LICENSE-wasmegg. */
 'use strict';
 
 const CLIENT_VERSION = 72;
@@ -92,6 +92,58 @@ async function fetchBackup(eid) {
 async function fetchArchive(eid) {
   const payload = encode('ei.BasicRequestInfo', basicRequestInfo(eid));
   return decode('ei.ContractsArchive', await api('/ei_ctx/get_contracts_archive', payload), true);
+}
+
+// ---------- igangværende co-ops (som wasmegg-carpet/egg eicoop) ----------
+const COOP_TRACKER = 'https://eicoop-carpet.netlify.app';
+
+async function fetchCoopStatus(eid, contractId, coopCode) {
+  const payload = encode('ei.ContractCoopStatusRequest', {
+    rinfo: basicRequestInfo(eid), contractIdentifier: contractId, coopIdentifier: coopCode, userId: eid,
+    clientVersion: CLIENT_VERSION, clientTimestamp: Date.now() / 1000,
+  });
+  // /ei/coop_status_bot kræver et godkendt bot-ID; det almindelige endpoint virker for medlemmer af co-op'en.
+  const text = await api('/ei/coop_status', payload);
+  try { return await decode('ei.ContractCoopStatusResponse', text, true); }
+  catch { return decode('ei.ContractCoopStatusResponse', text, false); }
+}
+
+// Forventet færdigtid beregnet som i eicoop (CoopStatus/ContractLeagueStatus):
+// samlet rate = sum af contributionRate; "offline-justeret" lægger hver spillers
+// æg siden sidste synk til (højst 30 t), ligesom trackerens standardvisning.
+function coopEta(cs, goals) {
+  const contributors = cs.contributors || [];
+  const eggsPerHour = contributors.reduce((s, c) => s + (c.contributionRate || 0) * 3600, 0);
+  const laid = cs.totalAmount || 0;
+  const offline = contributors.reduce((s, c) => {
+    const secs = -(c.farmInfo?.timestamp ?? 0);
+    return s + (c.contributionRate || 0) * 3600 * Math.min(Math.max(secs, 0) / 3600, 30);
+  }, 0);
+  const target = goals[goals.length - 1]?.targetAmount || 0;
+  const adjusted = Math.min(laid + offline, target);
+  const remaining = cs.secondsRemaining ?? 0;
+  if (cs.allGoalsAchieved || adjusted >= target) return { done: true, remaining };
+  const eta = eggsPerHour > 0 ? ((target - adjusted) / eggsPerHour) * 3600 : Infinity;
+  return { done: false, eta, remaining, onTrack: remaining > 0 && eta <= remaining, expired: remaining <= 0 };
+}
+
+async function loadCoops(eid, active, grade) {
+  const out = new Map();
+  await Promise.all(active.map(async lc => {
+    const id = lc.contract?.identifier ?? lc.contractIdentifier;
+    const code = lc.coopIdentifier;
+    if (!id) return;
+    const info = { url: code ? `${COOP_TRACKER}/${encodeURIComponent(id)}/${encodeURIComponent(code)}/` : null, code };
+    out.set(id, info);
+    if (!code) return;
+    try {
+      const cs = await fetchCoopStatus(eid, id, code);
+      if (cs.responseStatus && cs.responseStatus !== 0) throw new Error(`status ${cs.responseStatus}`);
+      const goals = goalsFor(lc.contract || CATALOG.byId.get(id)?.latest || {}, cs.grade || lc.grade || grade);
+      if (goals.length) info.status = coopEta(cs, goals);
+    } catch (err) { console.warn(`coop_status ${id}/${code}:`, err); }
+  }));
+  return out;
 }
 
 // ---------- kontraktkatalog (som past-contracts/contracts.ts) ----------
@@ -197,7 +249,8 @@ function analyze(backup, archive) {
   }
   const graded = past.filter(c => c.grade).sort((a, b) => (b.timeAccepted || 0) - (a.timeAccepted || 0));
   const detectedGrade = graded[0]?.grade || 5;
-  return { played, detectedGrade, name: backup.userName };
+  const running = active.filter(lc => lc.accepted && !lc.cancelled);
+  return { played, detectedGrade, name: backup.userName, active: running, coops: new Map() };
 }
 
 function buildRows(state, grade) {
@@ -211,7 +264,7 @@ function buildRows(state, grade) {
     const done = lc ? lc.numGoalsAchieved || 0 : 0;
     if (lc && done >= goals.length) continue;
     rows.push({
-      id, contract: c, kind: lc ? 'incomplete' : 'never',
+      id, contract: c, kind: lc ? 'incomplete' : 'never', coop: state.coops.get(id) || null,
       done, goals, missingGoals: goals.slice(done),
       prediction: predict(entry, now), offerings: entry.offerings.length,
     });
@@ -270,6 +323,7 @@ function render() {
   rows.sort((a, b) => {
     if (sort === 'pe') return pe(b) - pe(a);
     if (sort === 'name') return a.contract.name.localeCompare(b.contract.name);
+    if (!!a.coop !== !!b.coop) return a.coop ? -1 : 1; // igangværende øverst
     const sa = STATUS_ORDER[a.prediction.status], sb = STATUS_ORDER[b.prediction.status];
     return sa - sb || (a.prediction.date ?? Infinity) - (b.prediction.date ?? Infinity);
   });
@@ -289,13 +343,36 @@ function render() {
     return `<tr>
       <td><div class="name">${esc(c.name)}${c.ccOnly ? ' <span class="tag" title="Seneste udgivelse krævede Ultra">Sidst Ultra</span>' : ''}</div>
           <div class="sub">${esc(r.id)} · ${esc(eggName(c))} · ${coop}</div></td>
-      <td><span class="tag ${r.kind}">${r.kind === 'never' ? 'Aldrig spillet' : `${r.done}/${r.goals.length} mål`}</span></td>
+      <td><span class="tag ${r.kind}">${r.kind === 'never' ? 'Aldrig spillet' : `${r.done}/${r.goals.length} mål`}</span>${r.coop ? coopTag(r.coop) : ''}</td>
       <td><ul class="rewards">${r.missingGoals.map(g => `<li class="${g.rewardType === RT.PE ? 'pe' : ''}">${esc(rewardText(g))}</li>`).join('')}</ul></td>
-      <td><div class="pred ${p.status}">${p.date ? fmtDate(p.date) : '–'}</div>
-          <div class="sub">${esc(p.text)} · ${r.offerings}× udgivet</div></td>
+      <td>${r.coop ? coopCell(r.coop) : `<div class="pred ${p.status}">${p.date ? fmtDate(p.date) : '–'}</div>
+          <div class="sub">${esc(p.text)} · ${r.offerings}× udgivet</div>`}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="4" class="empty">Ingen manglende kontrakter med de valgte filtre 🎉</td></tr>';
   $('#results').hidden = false;
+}
+const dateTimeFmt = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtDur = s => {
+  const m = Math.round(s / 60), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return d ? `${d}d ${h}t` : h ? `${h}t ${mm}m` : `${mm}m`;
+};
+function coopTag(coop) {
+  const label = coop.code ? `Igangværende · ${esc(coop.code)}` : 'Igangværende';
+  return coop.url
+    ? `<a class="tag active" href="${esc(coop.url)}" target="_blank" rel="noopener" title="Åbn i Wasmegg-Carpet's coop tracker">${label} ↗</a>`
+    : `<span class="tag active">${label}</span>`;
+}
+function coopCell(coop) {
+  const s = coop.status;
+  const link = coop.url ? `<a href="${esc(coop.url)}" target="_blank" rel="noopener">Coop tracker ↗</a>` : 'Solo';
+  if (!s) return `<div class="pred now">Igangværende</div><div class="sub">Færdigtid ukendt · ${link}</div>`;
+  if (s.done) return `<div class="pred now">Alle mål nået</div><div class="sub">${link}</div>`;
+  const ends = Date.now() + s.remaining * 1000;
+  if (s.expired) return `<div class="pred overdue">Tiden er udløbet</div><div class="sub">${link}</div>`;
+  if (!isFinite(s.eta)) return `<div class="pred overdue">Ingen produktion</div><div class="sub">Udløber ${dateTimeFmt.format(ends)} · ${link}</div>`;
+  const cls = s.onTrack ? 'now' : 'overdue';
+  return `<div class="pred ${cls}">${dateTimeFmt.format(Date.now() + s.eta * 1000)}</div>
+    <div class="sub">Forventet færdig om ${fmtDur(s.eta)} · ${s.onTrack ? 'i rute' : `når det ikke – udløber ${dateTimeFmt.format(ends)}`} · ${link}</div>`;
 }
 const pe = r => r.missingGoals.filter(g => g.rewardType === RT.PE).reduce((a, g) => a + g.rewardAmount, 0);
 
@@ -317,6 +394,10 @@ async function run(e) {
     const [backup, archive] = await Promise.all([fetchBackup(eid), fetchArchive(eid).catch(() => null)]);
     STATE = analyze(backup, archive);
     $('#grade').value = String(STATE.detectedGrade);
+    if (STATE.active.length) {
+      setStatus('Henter status for igangværende co-ops…');
+      STATE.coops = await loadCoops(eid, STATE.active, STATE.detectedGrade);
+    }
     setStatus(`${STATE.name ? esc(STATE.name) + ' – ' : ''}${STATE.played.size} kontrakter spillet. Grade registreret som ${GRADES[STATE.detectedGrade]}.${archive ? '' : ' (Arkiv kunne ikke hentes – bruger backup.)'}${magmaNote}`);
     render();
   } catch (err) {

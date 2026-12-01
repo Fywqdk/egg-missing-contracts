@@ -39,12 +39,18 @@
   .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
   .tag.never { color:var(--accent); border-color:currentColor; }
   .tag.incomplete { color:var(--warn); border-color:currentColor; }
+  .tag.active { color:var(--ok); border-color:currentColor; text-decoration:none; margin-left:6px; }
+  td a { color:var(--accent); }
   ul.rewards { margin:0; padding-left:18px; }
   ul.rewards li.pe { color:var(--pe); font-weight:600; }
   .pred { font-weight:600; font-variant-numeric:tabular-nums; }
   .pred.now { color:var(--ok); } .pred.soon { color:var(--ok); } .pred.overdue { color:var(--warn); } .pred.unknown { color:var(--muted); }
   .empty { text-align:center; color:var(--muted); padding:32px; }
   .note { color:var(--muted); font-size:13px; margin-top:16px; }
+  .credits { margin-top:32px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+  .credits h2 { font-size:14px; color:var(--fg); margin:0 0 8px; }
+  .credits ul { margin:0 0 8px; padding-left:18px; } .credits li { margin-bottom:6px; }
+  .credits a { color:var(--accent); }
 </style>
 </head>
 <body>
@@ -71,8 +77,16 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
-    <p class="note">Rewards er fra kontraktens seneste udgivelse ved den valgte grade. Forventede datoer kommer fra <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>; kontrakter der ikke er i arket får et gæt ud fra tidligere udgivelser. Kontraktdata: wasmegg-carpet/egg.</p>
+    <p class="note">Rewards er fra kontraktens seneste udgivelse ved den valgte grade. Forventede datoer kommer fra <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>; kontrakter der ikke er i arket får et gæt ud fra tidligere udgivelser. Igangværende co-ops linker til <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet's coop tracker</a>, og forventet færdigtid beregnes som dér (aktuel rate, justeret for offline-tid). Kontraktdata: wasmegg-carpet/egg.</p>
   </section>
+  <footer class="credits">
+    <h2>Tak til</h2>
+    <ul>
+      <li><b><a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a></b> – alle forventede genudgivelsesdatoer og Ultra-forudsigelser kommer fra deres ark. Uden det arbejde ville denne side ikke kunne forudsige noget.</li>
+      <li><b><a href="https://wasmegg-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet</a></b> af <a href="https://github.com/carpetsage" target="_blank" rel="noopener">CarpetSage</a>, bygget på <a href="https://github.com/fanaticscripter/egg" target="_blank" rel="noopener">wasmegg</a> af <a href="https://github.com/fanaticscripter" target="_blank" rel="noopener">@mk2 (fanaticscripter)</a> – kontraktkataloget, <code>ei.proto</code>, API-kaldene og logikken fra <i>past-contracts</i> og <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">coop trackeren</a> er hentet eller porteret derfra (<a href="https://github.com/wasmegg-carpet/egg" target="_blank" rel="noopener">wasmegg-carpet/egg</a>, MIT-licens).</li>
+    </ul>
+    <p>Ikke tilknyttet Auxbrain. Egg, Inc. er et varemærke tilhørende Auxbrain Inc.</p>
+  </footer>
 </main>
 </body>
 </html>
