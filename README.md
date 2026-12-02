@@ -44,6 +44,33 @@ forwards three Egg, Inc. API calls (`/ei/bot_first_contact`,
 `/ei_ctx/get_contracts_archive`, `/ei/coop_status`) and caches the contract list
 and custom eggs for 15 minutes.
 
+### Hosting it for others
+
+`python3 server.py [port] [host]`, or the environment variables `PORT`, `HOST` and
+`TRUST_PROXY`. In a Debian container on port 8000 (add `--network <name>` to put it
+on the reverse proxy's Docker network, or `-p 8000:8000` to reach it from the host):
+
+```bash
+docker run -d --name egg-missing-contracts --restart unless-stopped -e HOST=0.0.0.0 -e TRUST_PROXY=1 debian:trixie bash -c "apt-get update && apt-get install -y --no-install-recommends python3 curl ca-certificates && mkdir -p /opt/emc && curl -fsSL https://github.com/Fywqdk/egg-missing-contracts/archive/refs/tags/v8.tar.gz | tar -xz --strip-components=1 -C /opt/emc && exec python3 -u /opt/emc/server.py"
+```
+
+Behind a reverse proxy (Pangolin/Newt, Traefik, nginx) that terminates HTTPS:
+
+- Set `TRUST_PROXY` to the number of proxies that add `X-Forwarded-For` (1 for
+  Pangolin), so rate limits and the access log use the visitor's IP. Leave it at 0
+  when the server is reached directly, or visitors could fake their IP.
+- Calls to the Egg, Inc. API are limited to 60 per visitor and 600 in total per
+  10 minutes, so the server can't be used to flood auxbrain.com from your IP.
+  One lookup uses 2 calls plus one per active co-op.
+- Only the page's own files, the contract data and the three API calls are
+  served; requests are capped at 64 KB, idle connections close after 30 seconds
+  and at most 64 requests are handled at once.
+- Responses carry a Content-Security-Policy and other security headers, and
+  protobufjs is loaded with a Subresource Integrity hash.
+- Visitors' Egg, Inc. IDs pass through the server to auxbrain.com. They are not
+  stored or logged (the log has the path, not the request body), but visitors have
+  to trust whoever runs the server.
+
 ## Credits
 
 This app stands on the shoulders of other people's work:
