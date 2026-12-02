@@ -4,6 +4,11 @@ Shows which Egg, Inc. contracts a player is missing, which rewards are still
 unclaimed, and when each contract is expected to return. Active co-ops are listed
 first, with a link to the coop tracker and the expected completion time.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.jpg">
+  <img alt="Screenshot of Missing Contracts: summary tiles, filters and the list of missing contracts with egg icons, missing rewards and expected dates" src="docs/screenshot-light.jpg">
+</picture>
+
 ## Run locally
 
 ```bash
