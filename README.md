@@ -5,8 +5,8 @@ unclaimed, and when each contract is expected to return. Active co-ops are liste
 first, with a link to the coop tracker and the expected completion time. Contracts with a
 colleggtible egg show the player's tier for that egg, and can be filtered to colleggtibles
 that aren't maxed yet. A chart beside the summary shows the player's expected Eggs of
-Prophecy over time, with and without Ultra (contracts expected as Ultra-only are left out of
-the second line).
+Prophecy over time, with and without Ultra (without Ultra, a contract expected as
+Ultra-only counts at its next non-Ultra run, which the list also shows).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.jpg">
@@ -57,10 +57,17 @@ This app stands on the shoulders of other people's work:
   - PE contracts return on Fridays in two queues, one for contracts whose last run
     was Ultra and one for the rest, one from each queue per week. Each queue keeps
     its spacing, and Ultra is expected to alternate.
+  - After an Ultra run a contract joins the end of the other Friday queue, which
+    gives the date players without Ultra can expect it.
+  - Contracts drop at 09:00 Pacific time; a slot that has passed before the
+    contract list shows the release is marked as "should be out now".
 
   Checked against the sheet on 2 December 2026: 439 of 451 dates were identical,
   all non-PE dates were within a week, and the 8 PE misses were four same-week pairs
   where the contract data and the sheet disagree about which one last ran as Ultra.
+  The same rules are written up by people behind Wasmegg; their algorithm gives the
+  same dates for all 445 contracts, and the contract data shows Ultra alternating on
+  every Friday re-run since August 2026.
 - **[Wasmegg-Carpet](https://wasmegg-carpet.netlify.app/)** by
   [CarpetSage](https://github.com/carpetsage) ([wasmegg-carpet/egg](https://github.com/wasmegg-carpet/egg)),
   which builds on [wasmegg](https://github.com/fanaticscripter/egg) by

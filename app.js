@@ -224,17 +224,28 @@ const customEggOf = id => CATALOG.byId.get(id)?.latest.customEggId;
 //    was Ultra, one for those that weren't – one from each queue per week. A queue
 //    keeps its spacing and its oldest contract takes the next free Friday. Ultra
 //    alternates, so a contract that last ran as Ultra is expected back without it.
+//  * Players without Ultra get an Ultra contract at its run after that: once it has
+//    run as Ultra it joins the end of the other Friday queue.
+//  * Contracts drop at 09:00 Pacific time on the slot day.
 const WED = 3, FRI = 5;
-let SCHEDULE = null; // Map<contractId, { date: sec, ultra: bool }>
+const DROP_TZ = 'America/Los_Angeles', DROP_HOUR = 9;
+let SCHEDULE = null; // Map<contractId, { date: sec, ultra: bool, plainDate?: sec }>
+let PLAIN_SHIFT = null; // days from an Ultra run to the same contract's next non-Ultra run
 
 const dayNum = sec => Math.floor(sec / DAY);
 const weekday = d => new Date(d * DAY * 1000).getUTCDay();
 const onOrAfter = (d, wd) => d + ((wd - weekday(d) + 7) % 7); // first day >= d on weekday wd
+const ptDateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: DROP_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const ptHourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: DROP_TZ, hour: 'numeric', hourCycle: 'h23' });
+const ptDay = sec => dayNum(Date.parse(ptDateFmt.format(new Date(sec * 1000))) / 1000); // calendar day in Pacific time
+// 09:00 Pacific on day d (16:00 UTC in summer time, 17:00 UTC in winter)
+const slotTime = d => { const t = d * DAY + 16 * 3600; return t + (DROP_HOUR - +ptHourFmt.format(new Date(t * 1000))) * 3600; };
+const plainAfter = ultraDay => PLAIN_SHIFT == null ? null : slotTime(onOrAfter(ultraDay + PLAIN_SHIFT, FRI));
 const hasPE = c => [...(c.gradeSpecs || []).flatMap(g => g.goals || []), ...(c.goals || []),
   ...(c.goalSets || []).flatMap(s => s.goals || [])].some(g => g.rewardType === RT.PE);
 
 function buildSchedule(catalog, nowSec) {
-  const today = dayNum(nowSec);
+  const today = ptDay(nowSec);
   const all = [...catalog.byId].map(([id, e]) => ({
     id, pe: hasPE(e.latest), ultra: !!e.latest.ccOnly, seen: dayNum(e.offerings.at(-1).start) }));
   const out = new Map();
@@ -247,13 +258,18 @@ function buildSchedule(catalog, nowSec) {
 
   const plain = all.filter(r => !r.pe).sort(bySeen);
   let d = firstSlot(plain, WED);
-  for (const r of plain) { out.set(r.id, { date: d * DAY, ultra: false }); d += 7; }
+  for (const r of plain) { out.set(r.id, { date: slotTime(d), ultra: false }); d += 7; }
 
-  for (const lastUltra of [true, false]) {
+  PLAIN_SHIFT = null;
+  for (const lastUltra of [true, false]) { // the non-Ultra queue first: its spacing sets PLAIN_SHIFT
     const q = all.filter(r => r.pe && r.ultra === lastUltra).sort(bySeen);
     if (!q.length) continue;
     const shift = firstSlot(q, FRI) - q[0].seen;
-    for (const r of q) out.set(r.id, { date: onOrAfter(r.seen + shift, FRI) * DAY, ultra: !lastUltra });
+    if (lastUltra) PLAIN_SHIFT = shift;
+    for (const r of q) {
+      const day = onOrAfter(r.seen + shift, FRI);
+      out.set(r.id, lastUltra ? { date: slotTime(day), ultra: false } : { date: slotTime(day), ultra: true, plainDate: plainAfter(day) });
+    }
   }
   return out;
 }
@@ -262,12 +278,23 @@ function buildSchedule(catalog, nowSec) {
 function predict(entry, nowSec) {
   const offs = entry.offerings;
   const last = offs[offs.length - 1];
-  if (last.end > nowSec && last.start <= nowSec) return { status: 'now', date: last.end, text: 'Available now – expires on this date' };
-  if (last.start > nowSec) return { status: 'soon', date: last.start, text: 'Announced' };
+  // a live or announced Ultra run: players without Ultra get it at the run after
+  const ultraNote = d => { const p = plainAfter(ptDay(d)); return { plainDate: p, note: p ? ` · Ultra only – without Ultra ~${fmtDate(p)}` : ' · Ultra only' }; };
+  if (last.end > nowSec && last.start <= nowSec) {
+    const u = entry.latest.ccOnly ? ultraNote(last.start) : { note: '' };
+    return { status: 'now', date: last.end, ultra: !!entry.latest.ccOnly, plainDate: u.plainDate, text: `Available now – expires on this date${u.note}` };
+  }
+  if (last.start > nowSec) {
+    const u = entry.latest.ccOnly ? ultraNote(last.start) : { note: '' };
+    return { status: 'soon', date: last.start, ultra: !!entry.latest.ccOnly, plainDate: u.plainDate, text: `Announced${u.note}` };
+  }
   const s = SCHEDULE?.get(entry.latest.identifier);
   if (!s) return { status: 'unknown', date: null, text: 'No estimate' };
   const queue = hasPE(entry.latest) ? 'PE rotation, Fridays' : 'Rotation, Wednesdays';
-  return { status: 'predicted', date: s.date, ultra: s.ultra, text: `${queue}${s.ultra ? ' · expected as Ultra' : ''}` };
+  const ultra = s.ultra ? ` · expected as Ultra${s.plainDate ? ` – without Ultra ~${fmtDate(s.plainDate)}` : ''}` : '';
+  // the slot has passed but the contract list doesn't show the release yet
+  const late = s.date <= nowSec ? ' · should be out now – the contract list isn’t updated yet' : '';
+  return { status: 'predicted', date: s.date, ultra: s.ultra, plainDate: s.plainDate, text: `${queue}${ultra}${late}` };
 }
 
 // ---------- analysis ----------
@@ -458,19 +485,21 @@ const pe = r => r.missingGoals.filter(g => g.rewardType === RT.PE).reduce((a, g)
 
 // ---------- expected PE chart ----------
 // Each missing PE reward is counted on the day its contract is expected (an active
-// co-op counts now). "Without Ultra" leaves out contracts expected as Ultra-only.
+// co-op counts now). "Without Ultra" counts a contract expected as Ultra-only at its
+// next non-Ultra run instead. Events: { t, amount, all, free } – which lines they add to.
 function peEvents(rows, nowSec) {
   const ev = [];
   for (const r of rows) {
     const amount = pe(r);
     if (!amount) continue;
-    const p = r.prediction;
-    let t, ultra;
-    if (r.coop || p.status === 'now') { t = nowSec; ultra = !!r.contract.ccOnly; }
-    else if (p.status === 'soon') { t = p.date; ultra = !!r.contract.ccOnly; }
-    else if (p.date) { t = Math.max(p.date, nowSec); ultra = !!p.ultra; }
+    const p = r.prediction, name = r.contract.name;
+    let t;
+    if (r.coop || p.status === 'now') t = nowSec;
+    else if (p.date) t = Math.max(p.date, nowSec);
     else continue;
-    ev.push({ t, amount, ultra, name: r.contract.name });
+    if (!p.ultra) { ev.push({ t, amount, all: true, free: true, name }); continue; }
+    ev.push({ t, amount, all: true, free: false, name: `${name} (Ultra)` });
+    if (p.plainDate) ev.push({ t: Math.max(p.plainDate, nowSec), amount, all: false, free: true, name: `${name} (without Ultra)` });
   }
   return ev.sort((a, b) => a.t - b.t);
 }
@@ -493,8 +522,9 @@ function renderPEChart(rows) {
   for (const e of ev) {
     const last = steps.at(-1);
     const s = (Math.abs(e.t - last.t) < DAY / 2 && last.names.length) ? last : (steps.push({ t: e.t, all: last.all, free: last.free, names: [] }), steps.at(-1));
-    s.all += e.amount; if (!e.ultra) s.free += e.amount;
-    s.names.push(`${e.name} (+${e.amount}${e.ultra ? ', Ultra' : ''})`);
+    if (e.all) s.all += e.amount;
+    if (e.free) s.free += e.amount;
+    s.names.push(`${e.name} +${e.amount}`);
   }
   const end = steps.at(-1);
 
