@@ -22,6 +22,7 @@ ALLOWED_API = {"/ei/bot_first_contact", "/ei_ctx/get_contracts_archive", "/ei/co
 STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ei.proto": "ei.proto", "/demo-snapshot.json": "demo-snapshot.json"}
 REMOTE_DATA = {
     "/data/contracts.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json",
+    "/data/customeggs.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/customeggs.json",
     # Magma's contract predictor, the "Contracts List" tab as CSV.
     "/data/magma.csv": "https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/export?format=csv&gid=586558902",
 }

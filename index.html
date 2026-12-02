@@ -40,6 +40,8 @@
   .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
   .tag.never { color:var(--accent); border-color:currentColor; }
   .tag.incomplete { color:var(--warn); border-color:currentColor; }
+  .tag.cegg { color:var(--pe); border-color:currentColor; margin-top:4px; }
+  .tag.cegg.maxed { color:var(--muted); border-color:var(--line); }
   .tag.active { color:var(--ok); border-color:currentColor; text-decoration:none; margin-left:6px; }
   td a { color:var(--accent); }
   ul.rewards { margin:0; padding-left:18px; }
@@ -75,6 +77,7 @@
       <label><input type="checkbox" id="f-never" checked> Never played</label>
       <label><input type="checkbox" id="f-incomplete" checked> Incomplete</label>
       <label><input type="checkbox" id="f-pe"> PE only</label>
+      <label>Colleggtibles <select id="f-cegg"><option value="all">All contracts</option><option value="any">Colleggtible eggs only</option><option value="notmax">Colleggtibles not maxed</option></select></label>
     </div>
     <div class="tablewrap">
       <table>

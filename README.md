@@ -2,7 +2,9 @@
 
 Shows which Egg, Inc. contracts a player is missing, which rewards are still
 unclaimed, and when each contract is expected to return. Active co-ops are listed
-first, with a link to the coop tracker and the expected completion time.
+first, with a link to the coop tracker and the expected completion time. Contracts with a
+colleggtible egg show the player's tier for that egg, and can be filtered to colleggtibles
+that aren't maxed yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.jpg">
@@ -17,7 +19,8 @@ and the expected dates are fetched live from Magma's sheet. Looking up your own 
 local server below, because the Egg, Inc. API can't be called directly from a browser (CORS).
 
 The snapshot (`demo-snapshot.json`) only holds what the page needs: which contracts were
-played and how many goals were reached, the grade, and the status of active co-ops. To make
+played and how many goals were reached, the grade, the largest farm reached per colleggtible
+egg, and the status of active co-ops. To make
 a new one, do a live lookup locally, run `exportSnapshot()` in the browser console and save
 the output as `demo-snapshot.json`. Add `?demo` to the local URL to preview demo mode.
 
@@ -51,6 +54,8 @@ This app stands on the shoulders of other people's work:
     the expected completion time calculation (*eicoop* / the coop tracker) are
     ported from there.
   - Active co-ops link to the [coop tracker](https://eicoop-carpet.netlify.app/).
+  - Colleggtible tiers use the custom egg list (`periodicals/data/customeggs.json`) and the
+    farm size thresholds from `lib/collegtibles.ts`.
   - The egg icons are loaded from the asset host Wasmegg-Carpet uses
     (`eggincassets.pages.dev`), with the same file mapping as `lib/eggs.ts`.
 

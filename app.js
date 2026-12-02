@@ -42,8 +42,9 @@ const DATA_URL = DEMO
   ? { // both allow cross-origin requests, so they can be fetched straight from the browser
       contracts: 'https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json',
       magma: 'https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/export?format=csv&gid=586558902',
+      customEggs: 'https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/customeggs.json',
     }
-  : { contracts: 'data/contracts.json', magma: 'data/magma.csv' }; // served and cached by server.py
+  : { contracts: 'data/contracts.json', magma: 'data/magma.csv', customEggs: 'data/customeggs.json' }; // served and cached by server.py
 const DEMO_SNAPSHOT = 'demo-snapshot.json';
 
 let ROOT = null;   // protobuf root
@@ -187,6 +188,34 @@ function goalsFor(contract, grade) {
   return contract.goals || [];
 }
 
+// ---------- colleggtibles (as in wasmegg-carpet/egg lib/collegtibles.ts) ----------
+// A colleggtible's tier is set by the largest farm reached on any contract with that
+// custom egg: 10M, 100M, 1B and 10B chickens give tiers 1–4.
+const FARM_SIZE_TIERS = [1e7, 1e8, 1e9, 1e10];
+const FARM_SIZE_LABELS = ['10M', '100M', '1B', '10B'];
+const DIMENSION_NAMES = { 1: 'Earnings', 2: 'Away earnings', 3: 'Internal hatchery rate', 4: 'Egg laying rate',
+  5: 'Shipping capacity', 6: 'Hab capacity', 7: 'Vehicle cost', 8: 'Hab cost', 9: 'Research cost' };
+let CUSTOM_EGGS = null; // Map<eggId, { name, effect, values: [t1..t4] }>
+
+async function loadCustomEggs() {
+  const raw = await (await fetch(DATA_URL.customEggs)).json();
+  const T = ROOT.lookupType('ei.CustomEgg');
+  const map = new Map();
+  for (const b64 of raw) {
+    const e = toObj(T, T.decode(b64ToBytes(b64)));
+    if (!e.identifier || !e.buffs?.length) continue;
+    map.set(e.identifier, { name: titleCase(e.name || e.identifier), effect: DIMENSION_NAMES[e.buffs[0].dimension] || '?', values: e.buffs.map(b => b.value) });
+  }
+  return map;
+}
+
+const tierFor = farm => FARM_SIZE_TIERS.findLastIndex(t => farm >= t) + 1; // 0–4
+function buffText(effect, value) {
+  const pct = Math.round((value - 1) * 1000) / 10;
+  return `${effect} ${pct >= 0 ? '+' : '−'}${Math.abs(pct)}%`;
+}
+const customEggOf = id => CATALOG.byId.get(id)?.latest.customEggId;
+
 // ---------- Magma's contract predictor (Google Sheet, "Contracts List" tab) ----------
 let MAGMA = null; // Map<contractId, { date: sec, ultra: bool }>
 
@@ -263,7 +292,20 @@ function analyze(backup, archive) {
   const graded = past.filter(c => c.grade).sort((a, b) => (b.timeAccepted || 0) - (a.timeAccepted || 0));
   const detectedGrade = graded[0]?.grade || 5;
   const running = active.filter(lc => lc.accepted && !lc.cancelled);
-  return { played, detectedGrade, name: backup.userName, active: running, coops: new Map() };
+  const eggFarm = new Map(); // custom egg id -> largest farm reached
+  for (const lc of [...past, ...active]) {
+    const id = lc.contract?.identifier ?? lc.contractIdentifier;
+    const egg = lc.contract?.customEggId || (id && customEggOf(id));
+    if (egg) eggFarm.set(egg, Math.max(eggFarm.get(egg) || 0, lc.maxFarmSizeReached || 0));
+  }
+  return { played, detectedGrade, name: backup.userName, active: running, coops: new Map(), eggFarm };
+}
+
+function colleggtibleFor(c, state) {
+  const def = c.customEggId && CUSTOM_EGGS?.get(c.customEggId);
+  if (!def) return null;
+  const tier = tierFor(state.eggFarm.get(c.customEggId) || 0);
+  return { ...def, id: c.customEggId, tier, maxed: tier >= FARM_SIZE_TIERS.length };
 }
 
 function buildRows(state, grade) {
@@ -277,7 +319,7 @@ function buildRows(state, grade) {
     const done = lc ? lc.numGoalsAchieved || 0 : 0;
     if (lc && done >= goals.length) continue;
     rows.push({
-      id, contract: c, kind: lc ? 'incomplete' : 'never', coop: state.coops.get(id) || null,
+      id, contract: c, kind: lc ? 'incomplete' : 'never', coop: state.coops.get(id) || null, cegg: colleggtibleFor(c, state),
       done, goals, missingGoals: goals.slice(done),
       prediction: predict(entry, now), offerings: entry.offerings.length,
     });
@@ -342,6 +384,9 @@ function render() {
   const peOnly = $('#f-pe').checked;
   let rows = buildRows(STATE, grade).filter(r => (r.kind === 'never' ? showNever : showInc));
   if (peOnly) rows = rows.filter(r => r.missingGoals.some(g => g.rewardType === RT.PE));
+  const ceggFilter = $('#f-cegg').value;
+  if (ceggFilter === 'any') rows = rows.filter(r => r.cegg);
+  if (ceggFilter === 'notmax') rows = rows.filter(r => r.cegg && !r.cegg.maxed);
   const sort = $('#sort').value;
   rows.sort((a, b) => {
     if (sort === 'pe') return pe(b) - pe(a);
@@ -358,14 +403,15 @@ function render() {
     <div class="stat"><b>${rows.filter(r => r.kind === 'never').length}</b><span>never played</span></div>
     <div class="stat"><b>${rows.filter(r => r.kind === 'incomplete').length}</b><span>incomplete</span></div>
     <div class="stat"><b>${fmt(totalPE)}</b><span>Eggs of Prophecy</span></div>
-    <div class="stat"><b>${fmt(totalGE)}</b><span>Golden eggs</span></div>`;
+    <div class="stat"><b>${fmt(totalGE)}</b><span>Golden eggs</span></div>
+    <div class="stat" title="${esc(ceggSummaryTitle())}"><b>${ceggMaxedCount()}/${CUSTOM_EGGS?.size ?? 0}</b><span>colleggtibles maxed</span></div>`;
 
   $('#rows').innerHTML = rows.map(r => {
     const c = r.contract, p = r.prediction;
     const coop = c.maxCoopSize > 1 ? `Co-op (${c.maxCoopSize})` : 'Solo';
     return `<tr>
       <td><div class="name"><img class="egg" src="${esc(eggIcon(c))}" alt="" title="${esc(eggName(c))}" width="28" height="28" loading="lazy">${esc(c.name)}${c.ccOnly ? ' <span class="tag" title="Latest release required Ultra">Last Ultra</span>' : ''}</div>
-          <div class="sub">${esc(r.id)} · ${esc(eggName(c))} · ${coop}</div></td>
+          <div class="sub">${esc(r.id)} · ${esc(eggName(c))} · ${coop}</div>${r.cegg ? ceggTag(r.cegg) : ''}</td>
       <td><span class="tag ${r.kind}">${r.kind === 'never' ? 'Never played' : `${r.done}/${r.goals.length} goals`}</span>${r.coop ? coopTag(r.coop) : ''}</td>
       <td><ul class="rewards">${r.missingGoals.map(g => `<li class="${g.rewardType === RT.PE ? 'pe' : ''}">${esc(rewardText(g))}</li>`).join('')}</ul></td>
       <td>${r.coop ? coopCell(r.coop) : `<div class="pred ${p.status}">${p.date ? fmtDate(p.date) : '–'}</div>
@@ -379,6 +425,20 @@ const fmtDur = s => {
   const m = Math.round(s / 60), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
   return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`;
 };
+function ceggTag(e) {
+  const next = e.maxed ? 'maxed' : `next tier at a ${FARM_SIZE_LABELS[e.tier]} farm (${buffText(e.effect, e.values[e.tier])})`;
+  const have = e.tier ? `tier ${e.tier}/4 (${buffText(e.effect, e.values[e.tier - 1])})` : 'not started';
+  return `<div><span class="tag cegg ${e.maxed ? 'maxed' : ''}" title="Colleggtible ${esc(e.name)}: ${esc(have)}; ${esc(next)}">`
+    + `Colleggtible · ${esc(e.effect)} · ${e.maxed ? 'maxed ✓' : `${e.tier}/4`}</span></div>`;
+}
+function ceggMaxedCount() {
+  if (!CUSTOM_EGGS || !STATE) return 0;
+  return [...CUSTOM_EGGS.keys()].filter(id => tierFor(STATE.eggFarm.get(id) || 0) >= FARM_SIZE_TIERS.length).length;
+}
+function ceggSummaryTitle() {
+  if (!CUSTOM_EGGS || !STATE) return '';
+  return [...CUSTOM_EGGS].map(([id, d]) => `${d.name}: ${tierFor(STATE.eggFarm.get(id) || 0)}/4`).join('\n');
+}
 function coopTag(coop) {
   const label = coop.code ? `Active · ${esc(coop.code)}` : 'Active';
   return coop.url
@@ -429,6 +489,9 @@ async function loadShared() {
   setStatus('Loading contract data…');
   if (!ROOT) ROOT = await protobuf.load('ei.proto');
   if (!CATALOG) CATALOG = await loadCatalog();
+  if (!CUSTOM_EGGS) {
+    try { CUSTOM_EGGS = await loadCustomEggs(); } catch (err) { console.warn('custom eggs:', err); CUSTOM_EGGS = new Map(); }
+  }
   if (!MAGMA) {
     try { MAGMA = await loadMagma(); } catch (err) { console.warn(err); return ' Could not fetch the Magma sheet – using release history.'; }
   }
@@ -445,6 +508,7 @@ async function runDemo() {
       name: snap.name, detectedGrade: snap.grade, active: [],
       played: new Map(snap.played.map(([id, goals]) => [id, { numGoalsAchieved: goals }])),
       coops: new Map(snap.coops.map(c => [c.id, { ...c, status: c.status && { ...c.status, eta: c.status.eta ?? Infinity } }])),
+      eggFarm: new Map(snap.eggFarm || []),
     };
     $('#grade').value = String(STATE.detectedGrade);
     const taken = new Date(snap.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -461,6 +525,7 @@ window.exportSnapshot = () => JSON.stringify({
   takenAt: new Date().toISOString(), name: STATE.name, grade: STATE.detectedGrade,
   played: [...STATE.played].map(([id, lc]) => [id, lc.numGoalsAchieved || 0]),
   coops: [...STATE.coops].map(([id, c]) => ({ id, code: c.code, url: c.url, status: c.status ? { ...c.status, eta: isFinite(c.status.eta) ? c.status.eta : null } : null })),
+  eggFarm: [...STATE.eggFarm],
 });
 
 function setStatus(html, isError = false) { const s = $('#status'); s.innerHTML = html; s.classList.toggle('error', isError); }
@@ -478,6 +543,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const img = e.target;
     if (img instanceof HTMLImageElement && img.classList.contains('egg') && img.src !== EGG_ICON_FALLBACK) img.src = EGG_ICON_FALLBACK;
   }, true);
-  for (const id of ['#grade', '#sort', '#f-never', '#f-incomplete', '#f-pe']) $(id).addEventListener('change', render);
+  for (const id of ['#grade', '#sort', '#f-never', '#f-incomplete', '#f-pe', '#f-cegg']) $(id).addEventListener('change', render);
   if (DEMO) runDemo();
 });
