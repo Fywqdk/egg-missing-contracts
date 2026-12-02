@@ -39,12 +39,11 @@ const BOOST_NAMES = { jimbos_blue: "Jimbo's excellent (2x 1h)", jimbos_blue_v2: 
 // try it locally.
 const DEMO = location.hostname.endsWith('github.io') || new URLSearchParams(location.search).has('demo');
 const DATA_URL = DEMO
-  ? { // both allow cross-origin requests, so they can be fetched straight from the browser
+  ? { // GitHub allows cross-origin requests, so they can be fetched straight from the browser
       contracts: 'https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json',
-      magma: 'https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/export?format=csv&gid=586558902',
       customEggs: 'https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/customeggs.json',
     }
-  : { contracts: 'data/contracts.json', magma: 'data/magma.csv', customEggs: 'data/customeggs.json' }; // served and cached by server.py
+  : { contracts: 'data/contracts.json', customEggs: 'data/customeggs.json' }; // served and cached by server.py
 const DEMO_SNAPSHOT = 'demo-snapshot.json';
 
 let ROOT = null;   // protobuf root
@@ -216,66 +215,59 @@ function buffText(effect, value) {
 }
 const customEggOf = id => CATALOG.byId.get(id)?.latest.customEggId;
 
-// ---------- Magma's contract predictor (Google Sheet, "Contracts List" tab) ----------
-let MAGMA = null; // Map<contractId, { date: sec, ultra: bool }>
+// ---------- rotation model (Magma & Sudomeapizza's contract predictor, automated) ----------
+// Magma's sheet predicts re-runs as weekly queues. With Magma's blessing the same rules
+// are computed here straight from the contract list:
+//  * Contracts without PE (incl. seasonal ones) return one per Wednesday, in the
+//    order they were last seen.
+//  * PE contracts return on Fridays in two queues – one for contracts whose last run
+//    was Ultra, one for those that weren't – one from each queue per week. A queue
+//    keeps its spacing and its oldest contract takes the next free Friday. Ultra
+//    alternates, so a contract that last ran as Ultra is expected back without it.
+const WED = 3, FRI = 5;
+let SCHEDULE = null; // Map<contractId, { date: sec, ultra: bool }>
 
-function parseCSV(text) {
-  const rows = []; let row = [], field = '', q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (q) {
-      if (ch === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; } else field += ch;
-    } else if (ch === '"') q = true;
-    else if (ch === ',') { row.push(field); field = ''; }
-    else if (ch === '\n') { row.push(field.replace(/\r$/, '')); rows.push(row); row = []; field = ''; }
-    else field += ch;
-  }
-  if (field || row.length) { row.push(field); rows.push(row); }
-  return rows;
-}
+const dayNum = sec => Math.floor(sec / DAY);
+const weekday = d => new Date(d * DAY * 1000).getUTCDay();
+const onOrAfter = (d, wd) => d + ((wd - weekday(d) + 7) % 7); // first day >= d on weekday wd
+const hasPE = c => [...(c.gradeSpecs || []).flatMap(g => g.goals || []), ...(c.goals || []),
+  ...(c.goalSets || []).flatMap(s => s.goals || [])].some(g => g.rewardType === RT.PE);
 
-async function loadMagma() {
-  const resp = await fetch(DATA_URL.magma);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  const [header, ...rows] = parseCSV(await resp.text());
-  const col = name => header.findIndex(h => h.trim().toLowerCase() === name);
-  const iId = col('contract id'), iDate = col('predicted date'), iUltra = col('predicted ultra');
-  if (iId < 0 || iDate < 0) throw new Error('Unexpected format in the Magma sheet');
-  const map = new Map();
-  for (const r of rows) {
-    const id = r[iId]?.trim(), d = r[iDate]?.trim();
-    if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-    map.set(id, { date: Date.parse(d + 'T00:00:00Z') / 1000, ultra: (r[iUltra] || '').trim().toUpperCase() === 'YES' });
+function buildSchedule(catalog, nowSec) {
+  const today = dayNum(nowSec);
+  const all = [...catalog.byId].map(([id, e]) => ({
+    id, pe: hasPE(e.latest), ultra: !!e.latest.ccOnly, seen: dayNum(e.offerings.at(-1).start) }));
+  const out = new Map();
+  // first free slot: on/after today and after the latest release on that weekday
+  const firstSlot = (q, wd) => {
+    const runs = q.filter(r => weekday(r.seen) === wd).map(r => r.seen);
+    return onOrAfter(Math.max(today, runs.length ? Math.max(...runs) + 1 : today), wd);
+  };
+  const bySeen = (a, b) => a.seen - b.seen || (a.id < b.id ? -1 : 1);
+
+  const plain = all.filter(r => !r.pe).sort(bySeen);
+  let d = firstSlot(plain, WED);
+  for (const r of plain) { out.set(r.id, { date: d * DAY, ultra: false }); d += 7; }
+
+  for (const lastUltra of [true, false]) {
+    const q = all.filter(r => r.pe && r.ultra === lastUltra).sort(bySeen);
+    if (!q.length) continue;
+    const shift = firstSlot(q, FRI) - q[0].seen;
+    for (const r of q) out.set(r.id, { date: onOrAfter(r.seen + shift, FRI) * DAY, ultra: !lastUltra });
   }
-  return map;
+  return out;
 }
 
 // ---------- prediction ----------
-// Primarily Magma's predictor; a history-based estimate as fallback for contracts
-// not in the sheet (or where the sheet is outdated for that particular contract).
 function predict(entry, nowSec) {
   const offs = entry.offerings;
   const last = offs[offs.length - 1];
   if (last.end > nowSec && last.start <= nowSec) return { status: 'now', date: last.end, text: 'Available now – expires on this date' };
   if (last.start > nowSec) return { status: 'soon', date: last.start, text: 'Announced' };
-  const m = MAGMA?.get(entry.latest.identifier);
-  // If the contract has run after (or close to) Magma's date, the row is outdated.
-  if (m && last.start < m.date - 7 * DAY) {
-    const ultra = m.ultra ? ' · expected as Ultra' : '';
-    if (m.date + 7 * DAY < nowSec) return { status: 'overdue', date: m.date, text: `Magma – overdue, may return any time${ultra}`, ultra: m.ultra };
-    return { status: 'predicted', date: m.date, text: `Magma's predictor${ultra}`, ultra: m.ultra };
-  }
-  return historyPredict(offs, last, nowSec);
-}
-
-function historyPredict(offs, last, nowSec) {
-  if (offs.length < 2) return { status: 'unknown', date: null, text: 'Not in the Magma sheet, never re-released' };
-  const gaps = [];
-  for (let i = 1; i < offs.length; i++) gaps.push(offs[i].start - offs[i - 1].start);
-  const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
-  const next = last.start + avg;
-  if (next < nowSec) return { status: 'overdue', date: next, text: 'Own estimate (history) – overdue' };
-  return { status: 'predicted', date: next, text: `Own estimate: avg. ${Math.round(avg / DAY)} days between releases` };
+  const s = SCHEDULE?.get(entry.latest.identifier);
+  if (!s) return { status: 'unknown', date: null, text: 'No estimate' };
+  const queue = hasPE(entry.latest) ? 'PE rotation, Fridays' : 'Rotation, Wednesdays';
+  return { status: 'predicted', date: s.date, ultra: s.ultra, text: `${queue}${s.ultra ? ' · expected as Ultra' : ''}` };
 }
 
 // ---------- analysis ----------
@@ -467,7 +459,7 @@ async function run(e) {
   try { localStorage.setItem('eid', eid); } catch {}
   $('#go').disabled = true;
   try {
-    const magmaNote = await loadShared();
+    await loadShared();
     setStatus('Fetching player data…');
     const [backup, archive] = await Promise.all([fetchBackup(eid), fetchArchive(eid).catch(() => null)]);
     STATE = analyze(backup, archive);
@@ -476,7 +468,7 @@ async function run(e) {
       setStatus('Fetching status for active co-ops…');
       STATE.coops = await loadCoops(eid, STATE.active, STATE.detectedGrade);
     }
-    setStatus(`${STATE.name ? esc(STATE.name) + ' – ' : ''}${STATE.played.size} contracts played. Grade detected as ${GRADES[STATE.detectedGrade]}.${archive ? '' : ' (Could not fetch the archive – using backup.)'}${magmaNote}`);
+    setStatus(`${STATE.name ? esc(STATE.name) + ' – ' : ''}${STATE.played.size} contracts played. Grade detected as ${GRADES[STATE.detectedGrade]}.${archive ? '' : ' (Could not fetch the archive – using backup.)'}`);
     render();
   } catch (err) {
     console.error(err);
@@ -492,17 +484,14 @@ async function loadShared() {
   if (!CUSTOM_EGGS) {
     try { CUSTOM_EGGS = await loadCustomEggs(); } catch (err) { console.warn('custom eggs:', err); CUSTOM_EGGS = new Map(); }
   }
-  if (!MAGMA) {
-    try { MAGMA = await loadMagma(); } catch (err) { console.warn(err); return ' Could not fetch the Magma sheet – using release history.'; }
-  }
-  return '';
+  SCHEDULE = buildSchedule(CATALOG, Date.now() / 1000);
 }
 
 // Demo snapshot: only what the page needs (contracts played with goals reached,
 // grade, active co-op status) – not the player's backup.
 async function runDemo() {
   try {
-    const magmaNote = await loadShared();
+    await loadShared();
     const snap = await (await fetch(DEMO_SNAPSHOT)).json();
     STATE = {
       name: snap.name, detectedGrade: snap.grade, active: [],
@@ -512,7 +501,7 @@ async function runDemo() {
     };
     $('#grade').value = String(STATE.detectedGrade);
     const taken = new Date(snap.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-    setStatus(`<b>Demo</b> – snapshot of ${esc(STATE.name)}'s account taken ${esc(taken)} (${STATE.played.size} contracts played, grade ${GRADES[STATE.detectedGrade]}). Expected dates are live from Magma's sheet; co-op times are as of the snapshot.${magmaNote}`);
+    setStatus(`<b>Demo</b> – snapshot of ${esc(STATE.name)}'s account taken ${esc(taken)} (${STATE.played.size} contracts played, grade ${GRADES[STATE.detectedGrade]}). Expected dates are calculated live; co-op times are as of the snapshot.`);
     render();
   } catch (err) {
     console.error(err);

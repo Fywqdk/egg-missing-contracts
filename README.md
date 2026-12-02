@@ -22,7 +22,7 @@ Filtered to colleggtibles that aren't maxed yet:
 
 **[Try the demo](https://fywqdk.github.io/egg-missing-contracts/)** – a static copy on GitHub
 Pages showing a saved snapshot of one account. Filters, sorting and grade switching all work,
-and the expected dates are fetched live from Magma's sheet. Looking up your own ID needs the
+and the expected dates are calculated live. Looking up your own ID needs the
 local server below, because the Egg, Inc. API can't be called directly from a browser (CORS).
 
 The snapshot (`demo-snapshot.json`) only holds what the page needs: which contracts were
@@ -40,17 +40,25 @@ python3 server.py        # then open http://localhost:8000
 Only the Python standard library is used. The server serves the static files,
 forwards three Egg, Inc. API calls (`/ei/bot_first_contact`,
 `/ei_ctx/get_contracts_archive`, `/ei/coop_status`) and caches the contract list
-and Magma's sheet for 15 minutes.
+and custom eggs for 15 minutes.
 
 ## Credits
 
 This app stands on the shoulders of other people's work:
 
 - **[Magma & Sudomeapizza's contract predictor](https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview)**
-  – every expected return date and Ultra prediction comes straight from the
-  "Contracts List" tab of their sheet. The app fetches the sheet live and only
-  makes its own estimate (based on previous releases) for contracts that are not
-  in the sheet.
+  – the expected return dates and Ultra predictions follow the rotation rules
+  worked out in their sheet. With Magma's blessing the app calculates them itself
+  from the contract list instead of reading the sheet:
+  - Contracts without PE (including seasonal ones) return one per Wednesday,
+    oldest last run first.
+  - PE contracts return on Fridays in two queues, one for contracts whose last run
+    was Ultra and one for the rest, one from each queue per week. Each queue keeps
+    its spacing, and Ultra is expected to alternate.
+
+  Checked against the sheet on 2 December 2026: 439 of 451 dates were identical,
+  all non-PE dates were within a week, and the 8 PE misses were four same-week pairs
+  where the contract data and the sheet disagree about which one last ran as Ultra.
 - **[Wasmegg-Carpet](https://wasmegg-carpet.netlify.app/)** by
   [CarpetSage](https://github.com/carpetsage) ([wasmegg-carpet/egg](https://github.com/wasmegg-carpet/egg)),
   which builds on [wasmegg](https://github.com/fanaticscripter/egg) by

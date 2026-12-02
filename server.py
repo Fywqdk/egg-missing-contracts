@@ -3,8 +3,8 @@
 
 Serves the static files and forwards three Egg, Inc. API calls to
 auxbrain.com (the browser cannot call them directly because of CORS). It also
-fetches the contract list from wasmegg-carpet/egg on GitHub and Magma's
-contract predictor sheet, and caches both.
+fetches the contract list and custom eggs from wasmegg-carpet/egg on GitHub
+and caches them.
 
 Uses only the standard library:  python3 server.py [port]
 """
@@ -23,8 +23,6 @@ STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "
 REMOTE_DATA = {
     "/data/contracts.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json",
     "/data/customeggs.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/customeggs.json",
-    # Magma's contract predictor, the "Contracts List" tab as CSV.
-    "/data/magma.csv": "https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/export?format=csv&gid=586558902",
 }
 CACHE_TTL = 15 * 60
 _cache: dict[str, tuple[float, bytes]] = {}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Missing Contracts</title>
 <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.6/dist/protobuf.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <style>
   :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1f; --muted:#6b6b70; --line:#e4e4e0; --accent:#c2410c;
           --pe:#7c3aed; --ok:#15803d; --warn:#b45309; --err:#b91c1c; }
@@ -86,12 +86,12 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
-    <p class="note">Rewards are from the contract's latest release at the selected grade. Expected dates come from <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>; contracts not in the sheet get an estimate based on previous releases. Active co-ops link to <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet's coop tracker</a>, and the expected completion time is calculated the same way as there (current rate, adjusted for offline time). Contract data: wasmegg-carpet/egg.</p>
+    <p class="note">Rewards are from the contract's latest release at the selected grade. Expected dates follow the rotation rules from <a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a>, calculated from the contract list: contracts without PE return one per Wednesday, PE contracts on Fridays in two queues (last run Ultra or not), oldest first. Ultra is expected to alternate. Active co-ops link to <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet's coop tracker</a>, and the expected completion time is calculated the same way as there (current rate, adjusted for offline time). Contract data: wasmegg-carpet/egg.</p>
   </section>
   <footer class="credits">
     <h2>Credits</h2>
     <ul>
-      <li><b><a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a></b> – every expected return date and Ultra prediction comes from their sheet. Without their work this page could not predict anything.</li>
+      <li><b><a href="https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/htmlview" target="_blank" rel="noopener">Magma &amp; Sudomeapizza's contract predictor</a></b> – the expected return dates and Ultra predictions use the rotation rules worked out in their sheet, now calculated automatically here with Magma's blessing. Without their work this page could not predict anything.</li>
       <li><b><a href="https://wasmegg-carpet.netlify.app/" target="_blank" rel="noopener">Wasmegg-Carpet</a></b> by <a href="https://github.com/carpetsage" target="_blank" rel="noopener">CarpetSage</a>, built on <a href="https://github.com/fanaticscripter/egg" target="_blank" rel="noopener">wasmegg</a> by <a href="https://github.com/fanaticscripter" target="_blank" rel="noopener">@mk2 (fanaticscripter)</a> – the contract catalogue, <code>ei.proto</code>, the API calls and the logic from <i>past-contracts</i> and the <a href="https://eicoop-carpet.netlify.app/" target="_blank" rel="noopener">coop tracker</a> are taken or ported from there, and the egg icons are loaded from its asset host (<a href="https://github.com/wasmegg-carpet/egg" target="_blank" rel="noopener">wasmegg-carpet/egg</a>, MIT licence).</li>
     </ul>
     <p>Not affiliated with Auxbrain. Egg, Inc. is a trademark of Auxbrain Inc.</p>
