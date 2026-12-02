@@ -10,7 +10,7 @@ the second line).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.jpg">
-  <img alt="Screenshot of Missing Contracts: summary tiles, filters and the list of missing contracts with egg icons, missing rewards and expected dates" src="docs/screenshot-light.jpg">
+  <img alt="Screenshot of Missing Contracts: summary tiles beside a chart of expected Eggs of Prophecy with and without Ultra, filters and the list of missing contracts with egg icons, missing rewards and expected dates" src="docs/screenshot-light.jpg">
 </picture>
 
 Filtered to colleggtibles that aren't maxed yet:
