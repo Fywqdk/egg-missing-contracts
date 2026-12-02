@@ -384,7 +384,7 @@ function render() {
   const peOnly = $('#f-pe').checked;
   let rows = buildRows(STATE, grade).filter(r => (r.kind === 'never' ? showNever : showInc));
   if (peOnly) rows = rows.filter(r => r.missingGoals.some(g => g.rewardType === RT.PE));
-  const ceggFilter = $('#f-cegg').value;
+  const ceggFilter = $('#f-cegg')?.value || 'all';
   if (ceggFilter === 'any') rows = rows.filter(r => r.cegg);
   if (ceggFilter === 'notmax') rows = rows.filter(r => r.cegg && !r.cegg.maxed);
   const sort = $('#sort').value;
@@ -543,6 +543,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const img = e.target;
     if (img instanceof HTMLImageElement && img.classList.contains('egg') && img.src !== EGG_ICON_FALLBACK) img.src = EGG_ICON_FALLBACK;
   }, true);
-  for (const id of ['#grade', '#sort', '#f-never', '#f-incomplete', '#f-pe', '#f-cegg']) $(id).addEventListener('change', render);
+  for (const id of ['#grade', '#sort', '#f-never', '#f-incomplete', '#f-pe', '#f-cegg']) $(id)?.addEventListener('change', render);
   if (DEMO) runDemo();
 });
