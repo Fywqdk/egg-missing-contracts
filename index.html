@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Missing Contracts</title>
 <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.6/dist/protobuf.min.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 <style>
   :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1f; --muted:#6b6b70; --line:#e4e4e0; --accent:#c2410c;
-          --pe:#7c3aed; --ok:#15803d; --warn:#b45309; --err:#b91c1c; }
+          --pe:#7c3aed; --ok:#15803d; --warn:#b45309; --err:#b91c1c; --series-1:#2a78d6; --series-2:#eb6834; }
   @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1d1d20; --fg:#ececee; --muted:#9a9aa2; --line:#2e2e33;
-          --accent:#fb923c; --pe:#c4b5fd; --ok:#4ade80; --warn:#fbbf24; --err:#f87171; } }
+          --accent:#fb923c; --pe:#c4b5fd; --ok:#4ade80; --warn:#fbbf24; --err:#f87171; --series-1:#3987e5; --series-2:#d95926; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
   main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
@@ -25,9 +25,32 @@
   #status { margin:12px 0; color:var(--muted); min-height:1.4em; }
   #status.error { color:var(--err); }
   .controls { margin:16px 0; gap:16px; }
-  #summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:8px; }
-  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
-  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .overview { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch; }
+  @media (max-width:760px) { .overview { grid-template-columns:1fr; } }
+  #summary { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px,1fr)); gap:8px; align-content:start; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat b { display:block; font-size:19px; font-variant-numeric:tabular-nums; }
+  .chart { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  .chart h2 { font-size:14px; margin:0; }
+  .chart .empty { padding:24px 0; }
+  .chart-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; align-items:baseline; margin-bottom:4px; }
+  .legend { display:flex; gap:12px; font-size:12.5px; color:var(--muted); }
+  .sw { display:inline-block; width:12px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+  .sw.s1 { background:var(--series-1); } .sw.s2 { background:var(--series-2); }
+  .chart-body { position:relative; }
+  .chart svg { display:block; width:100%; height:auto; overflow:visible; touch-action:pan-y; }
+  .chart .grid line { stroke:var(--line); stroke-width:1; }
+  .chart .axis text, .chart .dl .muted { fill:var(--muted); font-size:11px; }
+  .chart .axis .base { stroke:var(--muted); stroke-width:1; opacity:.5; }
+  .chart .line { fill:none; stroke-width:2; stroke-linejoin:round; }
+  .chart .line.s1, .chart .dot.s1 { stroke:var(--series-1); } .chart .line.s2, .chart .dot.s2 { stroke:var(--series-2); }
+  .chart .halo { fill:none; stroke:var(--card); stroke-width:5; stroke-linejoin:round; }
+  .chart .dl { fill:var(--fg); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .chart .cross { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 3; }
+  .chart .dot { fill:var(--card); stroke-width:2; }
+  .tip { position:absolute; top:4px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 8px;
+         font-size:12.5px; box-shadow:0 2px 8px rgba(0,0,0,.12); pointer-events:none; width:max-content; max-width:min(240px, 70%); }
+  .tip b { font-variant-numeric:tabular-nums; }
   .stat span { color:var(--muted); font-size:13px; }
   .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; }
   table { width:100%; border-collapse:collapse; min-width:720px; }
@@ -71,7 +94,10 @@
     see <a href="https://github.com/Fywqdk/egg-missing-contracts#run-locally">Run locally</a>.</p>
   <div id="status"></div>
   <section id="results" hidden>
-    <div id="summary"></div>
+    <div class="overview">
+      <div id="summary"></div>
+      <div id="pe-chart" class="chart"></div>
+    </div>
     <div class="controls">
       <label>Grade <select id="grade"><option value="1">C</option><option value="2">B</option><option value="3">A</option><option value="4">AA</option><option value="5">AAA</option></select></label>
       <label>Sort <select id="sort"><option value="pred">Expected date</option><option value="pe">Most PE</option><option value="name">Name</option></select></label>

@@ -290,7 +290,9 @@ function analyze(backup, archive) {
     const egg = lc.contract?.customEggId || (id && customEggOf(id));
     if (egg) eggFarm.set(egg, Math.max(eggFarm.get(egg) || 0, lc.maxFarmSizeReached || 0));
   }
-  return { played, detectedGrade, name: backup.userName, active: running, coops: new Map(), eggFarm };
+  const g = backup.game || {};
+  const currentPE = g.eggsOfProphecy != null ? (g.eggsOfProphecy || 0) + (g.unclaimedEggsOfProphecy || 0) : null;
+  return { played, detectedGrade, name: backup.userName, active: running, coops: new Map(), eggFarm, currentPE };
 }
 
 function colleggtibleFor(c, state) {
@@ -374,7 +376,9 @@ function render() {
   const grade = Number($('#grade').value);
   const showNever = $('#f-never').checked, showInc = $('#f-incomplete').checked;
   const peOnly = $('#f-pe').checked;
-  let rows = buildRows(STATE, grade).filter(r => (r.kind === 'never' ? showNever : showInc));
+  const allRows = buildRows(STATE, grade);
+  renderPEChart(allRows);
+  let rows = allRows.filter(r => (r.kind === 'never' ? showNever : showInc));
   if (peOnly) rows = rows.filter(r => r.missingGoals.some(g => g.rewardType === RT.PE));
   const ceggFilter = $('#f-cegg')?.value || 'all';
   if (ceggFilter === 'any') rows = rows.filter(r => r.cegg);
@@ -452,6 +456,115 @@ function coopCell(coop) {
 }
 const pe = r => r.missingGoals.filter(g => g.rewardType === RT.PE).reduce((a, g) => a + g.rewardAmount, 0);
 
+// ---------- expected PE chart ----------
+// Each missing PE reward is counted on the day its contract is expected (an active
+// co-op counts now). "Without Ultra" leaves out contracts expected as Ultra-only.
+function peEvents(rows, nowSec) {
+  const ev = [];
+  for (const r of rows) {
+    const amount = pe(r);
+    if (!amount) continue;
+    const p = r.prediction;
+    let t, ultra;
+    if (r.coop || p.status === 'now') { t = nowSec; ultra = !!r.contract.ccOnly; }
+    else if (p.status === 'soon') { t = p.date; ultra = !!r.contract.ccOnly; }
+    else if (p.date) { t = Math.max(p.date, nowSec); ultra = !!p.ultra; }
+    else continue;
+    ev.push({ t, amount, ultra, name: r.contract.name });
+  }
+  return ev.sort((a, b) => a.t - b.t);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit' });
+const yearFmt = new Intl.DateTimeFormat('en-GB', { year: 'numeric' });
+
+function renderPEChart(rows) {
+  const box = $('#pe-chart');
+  if (!box) return;
+  const now = Date.now() / 1000;
+  const ev = peEvents(rows, now);
+  const base = STATE.currentPE ?? 0;
+  const yLabel = STATE.currentPE != null ? 'Eggs of Prophecy' : 'PE gained';
+  if (!ev.length) { box.innerHTML = `<h2>Expected ${yLabel}</h2><p class="empty">No missing PE at this grade 🎉</p>`; return; }
+
+  // cumulative steps for both series
+  const steps = [{ t: now, all: base, free: base, names: [] }];
+  for (const e of ev) {
+    const last = steps.at(-1);
+    const s = (Math.abs(e.t - last.t) < DAY / 2 && last.names.length) ? last : (steps.push({ t: e.t, all: last.all, free: last.free, names: [] }), steps.at(-1));
+    s.all += e.amount; if (!e.ultra) s.free += e.amount;
+    s.names.push(`${e.name} (+${e.amount}${e.ultra ? ', Ultra' : ''})`);
+  }
+  const end = steps.at(-1);
+
+  const W = 520, H = 230, M = { l: 40, r: 92, t: 12, b: 26 };
+  const t0 = now, t1 = Math.max(end.t, now + 30 * DAY) + 14 * DAY;
+  const yMin = base, yMax = end.all;
+  const x = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r);
+  const niceStep = span => { const raw = span / 4, p = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw) || p * 10; };
+  const yStep = niceStep(yMax - yMin);
+  const yLo = Math.floor(yMin / yStep) * yStep, yHi = Math.max(Math.ceil(yMax / yStep) * yStep, yLo + yStep);
+  const y = v => M.t + (1 - (v - yLo) / (yHi - yLo)) * (H - M.t - M.b);
+  const path = key => steps.map((s, i) => (i ? `H${x(s.t).toFixed(1)}V${y(s[key]).toFixed(1)}` : `M${x(s.t).toFixed(1)},${y(s[key]).toFixed(1)}`)).join('') + `H${x(t1).toFixed(1)}`;
+
+  // x ticks: month starts, thinned to at most 6
+  const ticks = [];
+  const d0 = new Date(t0 * 1000), spanMonths = (t1 - t0) / (30.4 * DAY);
+  const every = spanMonths > 30 ? 12 : spanMonths > 15 ? 6 : spanMonths > 7 ? 3 : 1;
+  for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); m / 1000 < t1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1)))
+    if (m.getUTCMonth() % every === 0) ticks.push(m / 1000);
+  const tickLabel = t => (every === 12 ? yearFmt : monthFmt).format(new Date(t * 1000));
+
+  // direct labels at the right edge, nudged apart if they collide
+  let ya = y(end.all), yf = y(end.free);
+  if (Math.abs(ya - yf) < 14) { const mid = (ya + yf) / 2; ya = mid - 7; yf = mid + 7; }
+
+  const yTicks = []; for (let v = yLo; v <= yHi + 1e-9; v += yStep) yTicks.push(v);
+  box.innerHTML = `
+    <div class="chart-head"><h2>Expected ${yLabel}</h2>
+      <div class="legend"><span><i class="sw s1"></i>With Ultra</span><span><i class="sw s2"></i>Without Ultra</span></div></div>
+    <div class="chart-body">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Expected ${yLabel} over time: ${fmt(end.all)} with Ultra and ${fmt(end.free)} without Ultra by ${fmtDate(end.t)}">
+      <g class="grid">${yTicks.map(v => `<line x1="${M.l}" x2="${W - M.r}" y1="${y(v)}" y2="${y(v)}"/>`).join('')}</g>
+      <g class="axis">${yTicks.map(v => `<text x="${M.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('')}
+        ${ticks.map(t => `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${tickLabel(t)}</text>`).join('')}
+        <line class="base" x1="${M.l}" x2="${W - M.r}" y1="${H - M.b}" y2="${H - M.b}"/></g>
+      <path class="line s1" d="${path('all')}"/>
+      <path class="halo" d="${path('free')}"/>
+      <path class="line s2" d="${path('free')}"/>
+      <text class="dl" x="${W - M.r + 6}" y="${ya + 4}">${fmt(end.all)} <tspan class="muted">Ultra</tspan></text>
+      <text class="dl" x="${W - M.r + 6}" y="${yf + 4}">${fmt(end.free)} <tspan class="muted">no Ultra</tspan></text>
+      <line class="cross" y1="${M.t}" y2="${H - M.b}" visibility="hidden"/>
+      <circle class="dot s1" r="4" visibility="hidden"/><circle class="dot s2" r="4" visibility="hidden"/>
+      <rect class="hit" x="${M.l}" y="0" width="${W - M.l - M.r}" height="${H}" fill="transparent"/>
+    </svg>
+    <div class="tip" hidden></div></div>`;
+
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const cross = svg.querySelector('.cross'), d1 = svg.querySelector('.dot.s1'), d2 = svg.querySelector('.dot.s2');
+  const show = clientX => {
+    const r = svg.getBoundingClientRect();
+    const sx = (clientX - r.left) / r.width * W;
+    const t = t0 + (sx - M.l) / (W - M.l - M.r) * (t1 - t0);
+    let i = 0; while (i + 1 < steps.length && steps[i + 1].t <= t) i++;
+    const s = steps[i], cx = x(Math.max(t, t0));
+    for (const el of [cross, d1, d2]) el.setAttribute('visibility', 'visible');
+    cross.setAttribute('x1', cx); cross.setAttribute('x2', cx);
+    d1.setAttribute('cx', cx); d1.setAttribute('cy', y(s.all)); d2.setAttribute('cx', cx); d2.setAttribute('cy', y(s.free));
+    const recent = s.names.length ? `<div class="sub">${fmtDate(s.t)}: ${s.names.slice(0, 3).map(esc).join('<br>')}${s.names.length > 3 ? `<br>+${s.names.length - 3} more` : ''}</div>` : '';
+    tip.innerHTML = `<b>${fmtDate(t)}</b><div><i class="sw s1"></i>With Ultra <b>${fmt(s.all)}</b></div><div><i class="sw s2"></i>Without Ultra <b>${fmt(s.free)}</b></div>${recent}`;
+    tip.hidden = false;
+    const left = (cx / W) * r.width, tw = tip.offsetWidth;
+    tip.style.left = `${left + 12 + tw <= r.width ? left + 12 : Math.max(left - 12 - tw, 0)}px`; // right of the cursor, or left if no room
+  };
+  const hide = () => { for (const el of [cross, d1, d2]) el.setAttribute('visibility', 'hidden'); tip.hidden = true; };
+  const hit = svg.querySelector('.hit');
+  hit.addEventListener('pointermove', e => show(e.clientX));
+  hit.addEventListener('pointerdown', e => show(e.clientX));
+  hit.addEventListener('pointerleave', hide);
+}
+
 async function run(e) {
   e?.preventDefault();
   const eid = $('#eid').value.trim();
@@ -497,7 +610,7 @@ async function runDemo() {
       name: snap.name, detectedGrade: snap.grade, active: [],
       played: new Map(snap.played.map(([id, goals]) => [id, { numGoalsAchieved: goals }])),
       coops: new Map(snap.coops.map(c => [c.id, { ...c, status: c.status && { ...c.status, eta: c.status.eta ?? Infinity } }])),
-      eggFarm: new Map(snap.eggFarm || []),
+      eggFarm: new Map(snap.eggFarm || []), currentPE: snap.pe ?? null,
     };
     $('#grade').value = String(STATE.detectedGrade);
     const taken = new Date(snap.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -514,7 +627,7 @@ window.exportSnapshot = () => JSON.stringify({
   takenAt: new Date().toISOString(), name: STATE.name, grade: STATE.detectedGrade,
   played: [...STATE.played].map(([id, lc]) => [id, lc.numGoalsAchieved || 0]),
   coops: [...STATE.coops].map(([id, c]) => ({ id, code: c.code, url: c.url, status: c.status ? { ...c.status, eta: isFinite(c.status.eta) ? c.status.eta : null } : null })),
-  eggFarm: [...STATE.eggFarm],
+  eggFarm: [...STATE.eggFarm], pe: STATE.currentPE,
 });
 
 function setStatus(html, isError = false) { const s = $('#status'); s.innerHTML = html; s.classList.toggle('error', isError); }

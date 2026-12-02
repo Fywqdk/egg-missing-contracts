@@ -4,7 +4,9 @@ Shows which Egg, Inc. contracts a player is missing, which rewards are still
 unclaimed, and when each contract is expected to return. Active co-ops are listed
 first, with a link to the coop tracker and the expected completion time. Contracts with a
 colleggtible egg show the player's tier for that egg, and can be filtered to colleggtibles
-that aren't maxed yet.
+that aren't maxed yet. A chart beside the summary shows the player's expected Eggs of
+Prophecy over time, with and without Ultra (contracts expected as Ultra-only are left out of
+the second line).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.jpg">
@@ -26,8 +28,8 @@ and the expected dates are calculated live. Looking up your own ID needs the
 local server below, because the Egg, Inc. API can't be called directly from a browser (CORS).
 
 The snapshot (`demo-snapshot.json`) only holds what the page needs: which contracts were
-played and how many goals were reached, the grade, the largest farm reached per colleggtible
-egg, and the status of active co-ops. To make
+played and how many goals were reached, the grade, the current number of Eggs of Prophecy,
+the largest farm reached per colleggtible egg, and the status of active co-ops. To make
 a new one, do a live lookup locally, run `exportSnapshot()` in the browser console and save
 the output as `demo-snapshot.json`. Add `?demo` to the local URL to preview demo mode.
 
