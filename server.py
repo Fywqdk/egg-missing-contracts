@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 AUXBRAIN = "https://www.auxbrain.com"
 ALLOWED_API = {"/ei/bot_first_contact", "/ei_ctx/get_contracts_archive", "/ei/coop_status"}
-STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ei.proto": "ei.proto"}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ei.proto": "ei.proto", "/demo-snapshot.json": "demo-snapshot.json"}
 REMOTE_DATA = {
     "/data/contracts.json": "https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json",
     # Magma's contract predictor, the "Contracts List" tab as CSV.
@@ -52,7 +52,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         if path in STATIC:
             f = ROOT / STATIC[path]
-            ctype = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8"}.get(
+            ctype = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json"}.get(
                 f.suffix, "text/plain; charset=utf-8"
             )
             return self._send(200, f.read_bytes(), ctype)

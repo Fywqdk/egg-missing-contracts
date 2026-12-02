@@ -34,6 +34,18 @@ const BOOST_NAMES = { jimbos_blue: "Jimbo's excellent (2x 1h)", jimbos_blue_v2: 
   boost_beacon_orange: 'Legendary boost beacon (50x 10m)', soul_mirror_blue: 'Soul mirror (10m)', soul_mirror_purple: 'Epic soul mirror (1h)',
   soul_mirror_orange: 'Legendary soul mirror (1d)', quantum_bulb: 'Quantum warming bulb', dilithium_bulb: 'Dilithium warming bulb' };
 
+// Demo mode: on static hosting (GitHub Pages) there is no server.py to forward
+// Auxbrain API calls, so the page shows a saved snapshot instead. Add ?demo to
+// try it locally.
+const DEMO = location.hostname.endsWith('github.io') || new URLSearchParams(location.search).has('demo');
+const DATA_URL = DEMO
+  ? { // both allow cross-origin requests, so they can be fetched straight from the browser
+      contracts: 'https://raw.githubusercontent.com/wasmegg-carpet/egg/main/periodicals/data/contracts.json',
+      magma: 'https://docs.google.com/spreadsheets/d/12S27vKAJW4P1odWh0CtfEZftv5rI9m2VG6A4122qkrA/export?format=csv&gid=586558902',
+    }
+  : { contracts: 'data/contracts.json', magma: 'data/magma.csv' }; // served and cached by server.py
+const DEMO_SNAPSHOT = 'demo-snapshot.json';
+
 let ROOT = null;   // protobuf root
 let CATALOG = null; // { byId: Map<id, {latest, offerings:[{start,end}]}> }
 
@@ -70,7 +82,7 @@ function encode(typeName, obj) {
 const basicRequestInfo = eid => ({ eiUserId: eid, clientVersion: CLIENT_VERSION, version: APP_VERSION, build: APP_BUILD, platform: PLATFORM_STRING });
 
 async function api(endpoint, payloadB64) {
-  const resp = await fetch('/api' + endpoint, {
+  const resp = await fetch('api' + endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'data=' + encodeURIComponent(payloadB64),
@@ -122,9 +134,10 @@ function coopEta(cs, goals) {
   const target = goals[goals.length - 1]?.targetAmount || 0;
   const adjusted = Math.min(laid + offline, target);
   const remaining = cs.secondsRemaining ?? 0;
-  if (cs.allGoalsAchieved || adjusted >= target) return { done: true, remaining };
+  const at = Date.now(); // when this status was measured
+  if (cs.allGoalsAchieved || adjusted >= target) return { done: true, remaining, at };
   const eta = eggsPerHour > 0 ? ((target - adjusted) / eggsPerHour) * 3600 : Infinity;
-  return { done: false, eta, remaining, onTrack: remaining > 0 && eta <= remaining, expired: remaining <= 0 };
+  return { done: false, eta, remaining, onTrack: remaining > 0 && eta <= remaining, expired: remaining <= 0, at };
 }
 
 async function loadCoops(eid, active, grade) {
@@ -148,7 +161,7 @@ async function loadCoops(eid, active, grade) {
 
 // ---------- contract catalogue (as in past-contracts/contracts.ts) ----------
 async function loadCatalog() {
-  const raw = await (await fetch('/data/contracts.json')).json();
+  const raw = await (await fetch(DATA_URL.contracts)).json();
   const T = ROOT.lookupType('ei.Contract');
   const list = raw.filter(c => c.proto).map(c => toObj(T, T.decode(b64ToBytes(c.proto))))
     .filter(c => c.identifier && !c.debug)
@@ -193,7 +206,7 @@ function parseCSV(text) {
 }
 
 async function loadMagma() {
-  const resp = await fetch('/data/magma.csv');
+  const resp = await fetch(DATA_URL.magma);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const [header, ...rows] = parseCSV(await resp.text());
   const col = name => header.findIndex(h => h.trim().toLowerCase() === name);
@@ -377,11 +390,12 @@ function coopCell(coop) {
   const link = coop.url ? `<a href="${esc(coop.url)}" target="_blank" rel="noopener">Coop tracker ↗</a>` : 'Solo';
   if (!s) return `<div class="pred now">Active</div><div class="sub">Completion time unknown · ${link}</div>`;
   if (s.done) return `<div class="pred now">All goals reached</div><div class="sub">${link}</div>`;
-  const ends = Date.now() + s.remaining * 1000;
+  const at = s.at ?? Date.now();
+  const ends = at + s.remaining * 1000;
   if (s.expired) return `<div class="pred overdue">Time has run out</div><div class="sub">${link}</div>`;
   if (!isFinite(s.eta)) return `<div class="pred overdue">No production</div><div class="sub">Expires ${dateTimeFmt.format(ends)} · ${link}</div>`;
   const cls = s.onTrack ? 'now' : 'overdue';
-  return `<div class="pred ${cls}">${dateTimeFmt.format(Date.now() + s.eta * 1000)}</div>
+  return `<div class="pred ${cls}">${dateTimeFmt.format(at + s.eta * 1000)}</div>
     <div class="sub">Expected to finish in ${fmtDur(s.eta)} · ${s.onTrack ? 'on track' : `won't make it – expires ${dateTimeFmt.format(ends)}`} · ${link}</div>`;
 }
 const pe = r => r.missingGoals.filter(g => g.rewardType === RT.PE).reduce((a, g) => a + g.rewardAmount, 0);
@@ -393,13 +407,7 @@ async function run(e) {
   try { localStorage.setItem('eid', eid); } catch {}
   $('#go').disabled = true;
   try {
-    setStatus('Loading contract data…');
-    if (!ROOT) ROOT = await protobuf.load('/ei.proto');
-    if (!CATALOG) CATALOG = await loadCatalog();
-    let magmaNote = '';
-    if (!MAGMA) {
-      try { MAGMA = await loadMagma(); } catch (err) { console.warn(err); magmaNote = ' Could not fetch the Magma sheet – using release history.'; }
-    }
+    const magmaNote = await loadShared();
     setStatus('Fetching player data…');
     const [backup, archive] = await Promise.all([fetchBackup(eid), fetchArchive(eid).catch(() => null)]);
     STATE = analyze(backup, archive);
@@ -417,15 +425,59 @@ async function run(e) {
     $('#go').disabled = false;
   }
 }
+async function loadShared() {
+  setStatus('Loading contract data…');
+  if (!ROOT) ROOT = await protobuf.load('ei.proto');
+  if (!CATALOG) CATALOG = await loadCatalog();
+  if (!MAGMA) {
+    try { MAGMA = await loadMagma(); } catch (err) { console.warn(err); return ' Could not fetch the Magma sheet – using release history.'; }
+  }
+  return '';
+}
+
+// Demo snapshot: only what the page needs (contracts played with goals reached,
+// grade, active co-op status) – not the player's backup.
+async function runDemo() {
+  try {
+    const magmaNote = await loadShared();
+    const snap = await (await fetch(DEMO_SNAPSHOT)).json();
+    STATE = {
+      name: snap.name, detectedGrade: snap.grade, active: [],
+      played: new Map(snap.played.map(([id, goals]) => [id, { numGoalsAchieved: goals }])),
+      coops: new Map(snap.coops.map(c => [c.id, { ...c, status: c.status && { ...c.status, eta: c.status.eta ?? Infinity } }])),
+    };
+    $('#grade').value = String(STATE.detectedGrade);
+    const taken = new Date(snap.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    setStatus(`<b>Demo</b> – snapshot of ${esc(STATE.name)}'s account taken ${esc(taken)} (${STATE.played.size} contracts played, grade ${GRADES[STATE.detectedGrade]}). Expected dates are live from Magma's sheet; co-op times are as of the snapshot.${magmaNote}`);
+    render();
+  } catch (err) {
+    console.error(err);
+    setStatus(`Error: ${esc(err.message)}`, true);
+  }
+}
+
+// Run exportSnapshot() in the console after a live lookup to make a new demo-snapshot.json.
+window.exportSnapshot = () => JSON.stringify({
+  takenAt: new Date().toISOString(), name: STATE.name, grade: STATE.detectedGrade,
+  played: [...STATE.played].map(([id, lc]) => [id, lc.numGoalsAchieved || 0]),
+  coops: [...STATE.coops].map(([id, c]) => ({ id, code: c.code, url: c.url, status: c.status ? { ...c.status, eta: isFinite(c.status.eta) ? c.status.eta : null } : null })),
+});
+
 function setStatus(html, isError = false) { const s = $('#status'); s.innerHTML = html; s.classList.toggle('error', isError); }
 
 document.addEventListener('DOMContentLoaded', () => {
-  try { const saved = localStorage.getItem('eid'); if (saved) $('#eid').value = saved; } catch {}
-  $('#form').addEventListener('submit', run);
+  if (DEMO) {
+    $('#form').hidden = true;
+    $('#demo-note').hidden = false;
+  } else {
+    try { const saved = localStorage.getItem('eid'); if (saved) $('#eid').value = saved; } catch {}
+    $('#form').addEventListener('submit', run);
+  }
   // Unknown/missing egg icons fall back to the generic egg.
   document.addEventListener('error', e => {
     const img = e.target;
     if (img instanceof HTMLImageElement && img.classList.contains('egg') && img.src !== EGG_ICON_FALLBACK) img.src = EGG_ICON_FALLBACK;
   }, true);
   for (const id of ['#grade', '#sort', '#f-never', '#f-incomplete', '#f-pe']) $(id).addEventListener('change', render);
+  if (DEMO) runDemo();
 });

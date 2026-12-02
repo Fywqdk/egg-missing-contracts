@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Missing Contracts</title>
 <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.6/dist/protobuf.min.js"></script>
-<script src="/app.js"></script>
+<script src="app.js"></script>
 <style>
   :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1f; --muted:#6b6b70; --line:#e4e4e0; --accent:#c2410c;
           --pe:#7c3aed; --ok:#15803d; --warn:#b45309; --err:#b91c1c; }
@@ -48,6 +48,8 @@
   .pred.now { color:var(--ok); } .pred.soon { color:var(--ok); } .pred.overdue { color:var(--warn); } .pred.unknown { color:var(--muted); }
   .empty { text-align:center; color:var(--muted); padding:32px; }
   .note { color:var(--muted); font-size:13px; margin-top:16px; }
+  .demo { margin:0 0 8px; padding:10px 12px; border:1px dashed var(--accent); border-radius:8px; font-size:14px; }
+  .demo a { color:var(--accent); }
   .credits { margin-top:32px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
   .credits h2 { font-size:14px; color:var(--fg); margin:0 0 8px; }
   .credits ul { margin:0 0 8px; padding-left:18px; } .credits li { margin-bottom:6px; }
@@ -62,6 +64,8 @@
     <input id="eid" type="text" placeholder="EI1234567890123456" autocomplete="off" spellcheck="false" aria-label="Egg Inc ID">
     <button id="go" type="submit">Check</button>
   </form>
+  <p id="demo-note" class="demo" hidden>This is a demo with saved data. Live lookups with your own Egg, Inc. ID need the small local server –
+    see <a href="https://github.com/Fywqdk/egg-missing-contracts#run-locally">Run locally</a>.</p>
   <div id="status"></div>
   <section id="results" hidden>
     <div id="summary"></div>

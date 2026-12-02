@@ -9,6 +9,18 @@ first, with a link to the coop tracker and the expected completion time.
   <img alt="Screenshot of Missing Contracts: summary tiles, filters and the list of missing contracts with egg icons, missing rewards and expected dates" src="docs/screenshot-light.jpg">
 </picture>
 
+## Demo
+
+**[Try the demo](https://fywqdk.github.io/egg-missing-contracts/)** – a static copy on GitHub
+Pages showing a saved snapshot of one account. Filters, sorting and grade switching all work,
+and the expected dates are fetched live from Magma's sheet. Looking up your own ID needs the
+local server below, because the Egg, Inc. API can't be called directly from a browser (CORS).
+
+The snapshot (`demo-snapshot.json`) only holds what the page needs: which contracts were
+played and how many goals were reached, the grade, and the status of active co-ops. To make
+a new one, do a live lookup locally, run `exportSnapshot()` in the browser console and save
+the output as `demo-snapshot.json`. Add `?demo` to the local URL to preview demo mode.
+
 ## Run locally
 
 ```bash
