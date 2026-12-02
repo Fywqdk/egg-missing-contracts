@@ -11,6 +11,13 @@ that aren't maxed yet.
   <img alt="Screenshot of Missing Contracts: summary tiles, filters and the list of missing contracts with egg icons, missing rewards and expected dates" src="docs/screenshot-light.jpg">
 </picture>
 
+Filtered to colleggtibles that aren't maxed yet:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-colleggtibles-dark.jpg">
+  <img alt="Screenshot with the Colleggtibles filter set to 'not maxed', showing six Lithium contracts with a 'Colleggtible · Vehicle cost · 0/4' badge" src="docs/screenshot-colleggtibles-light.jpg">
+</picture>
+
 ## Demo
 
 **[Try the demo](https://fywqdk.github.io/egg-missing-contracts/)** – a static copy on GitHub
